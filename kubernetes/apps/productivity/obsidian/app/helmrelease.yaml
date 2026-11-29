@@ -35,7 +35,7 @@ spec:
             image:
               repository: lscr.io/linuxserver/obsidian
               # renovate: datasource=docker depName=lscr.io/linuxserver/obsidian
-              tag: v1.15.1-ls154
+              tag: v1.15.1-ls155
             env:
               TZ: "${TIMEZONE}"
               PUID: "568"
