@@ -431,3 +431,36 @@ spec:
           for: 1h
           labels:
             severity: warning
+        # A mounted volume the kubelet can no longer stat. On 2026-11-17 a ~6 min
+        # TrueNAS stall outlasted tns-csi's 60 s nvme ctrl_loss_tmo: the kernel
+        # dropped the controllers under live xfs mounts, so valheim, satisfactory,
+        # sf-gamedata and esphome returned EIO for days while their pods stayed
+        # Running and Ready. The only page-worthy trace was indirect (kopiur
+        # backups failing, warnings for 13 days). NodeGetVolumeStats fails on such
+        # a mount, so kubelet_volume_stats_* vanish for a PVC a running pod still
+        # uses. Job and EphemeralRunner pods are excluded: short-lived kopiur
+        # mover/cache and CI work volumes appear before their first stats scrape.
+        # Backtested 2026-10-31..11-30 (15 min step): fires on exactly those four
+        # PVCs from 09:15Z on 11-17, nothing else held over 30 min.
+        - alert: PersistentVolumeStatsMissing
+          annotations:
+            summary: >-
+              PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is
+              mounted by a running pod but the kubelet reports no stats for it.
+            description: >-
+              The volume is probably dead under the pod (I/O errors). Check the
+              CSI node plugin's logs on the pod's node for NodeGetVolumeStats
+              errors. For a tns-csi NVMe-oF volume with no controller left in
+              /sys/class/nvme, recovery is a full unstage: stop every pod using
+              the PVC (including kopiur Snapshot jobs), let the kubelet unmount,
+              then start it again.
+          expr: |
+            count by (namespace, persistentvolumeclaim) (
+              max by (namespace, persistentvolumeclaim, uid) (kube_pod_spec_volumes_persistentvolumeclaims_info)
+              * on (uid) group_left() (max by (uid) (kube_pod_status_phase{phase="Running"}) == 1)
+              unless on (uid) kube_pod_owner{owner_kind=~"Job|EphemeralRunner"}
+            )
+            unless on (namespace, persistentvolumeclaim) kubelet_volume_stats_capacity_bytes
+          for: 1h
+          labels:
+            severity: critical
