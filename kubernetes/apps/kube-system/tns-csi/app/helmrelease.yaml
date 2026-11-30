@@ -134,6 +134,14 @@ spec:
         volumeBindingMode: Immediate
         allowVolumeExpansion: true
 
+    csiDriver:
+      # Chart 0.21 flipped the default to true. The field is immutable on the
+      # existing CSIDriver (false), and the chart fails the release on a
+      # mismatch until the object is deleted by hand. Pinned to today's value so
+      # the 0.24 upgrade is a plain upgrade; moving to true (attach controller
+      # enforces RWO across nodes, upstream #291) is its own change.
+      attachRequired: false
+
     snapshots:
       enabled: true
       volumeSnapshotClass:
@@ -155,6 +163,13 @@ spec:
           operator: "Equal"
           value: "raspberry-pi"
           effect: "NoSchedule"
+      # nvme connect --ctrl-loss-tmo; -1 = reconnect forever (chart default 60).
+      # A ~6 min TrueNAS API/target stall on 2026-11-17 outlasted 60 s: the
+      # kernel deleted the controllers under live xfs mounts and the games
+      # volumes returned EIO for 13 days. With one NAS that always comes back,
+      # hung I/O during an outage beats a permanently dead mount. Applies at
+      # connect time only: a volume picks it up after a full unstage/restage.
+      nvmeCtrlLossTimeout: -1
       iscsi:
         # Keep enabled — siderolabs/iscsi-tools extension is installed on all nodes
         enabled: true
