@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: meteo-devnonce-flush
+spec:
+  groups:
+    - name: meteo-devnonce-flush.rules
+      rules:
+        # A run every minute makes a single failure noise (Meteo blips), so this
+        # fires only when failed Jobs keep appearing: ttlSecondsAfterFinished
+        # (1 h) clears each one, and three failures stay at most. A revoked or
+        # rotated API key fails every run and keeps this firing.
+        - alert: MeteoDevNonceFlushFailing
+          annotations:
+            summary: >-
+              The MeteoScientific DevNonce clear for tracker 1F keeps failing, so
+              its next rejoin will be refused. Check `kubectl logs -n home
+              job/<latest meteo-devnonce-flush job>` (HTTP 401 = API key).
+          expr: |
+            count(kube_job_status_failed{namespace="home", job_name=~"meteo-devnonce-flush.*"} > 0) >= 3
+          for: 30m
+          labels:
+            severity: warning

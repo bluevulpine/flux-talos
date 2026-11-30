@@ -26,3 +26,4 @@ resources:
   - ./wican-bridge/ks.yaml
   - ./yardstick/ks.yaml
   - ./vinyl-bridge/ks.yaml
+  - ./meteo-devnonce-flush/ks.yaml
