@@ -72,6 +72,28 @@ spec:
           for: 2h
           labels:
             severity: warning
+        # Escalation for the chart's warning-level KopiurBackupStale (48h). Those
+        # warnings repeat to the default Pushover receiver every 4h and were
+        # still lived with for 11 days when the games volumes died (2026-11-17):
+        # four days without a good backup is worth the critical receiver. The
+        # gauge's VALUE is the success time, so this works inside Prometheus's
+        # 2-day window. Backtested 2026-10-31..11-30: only the four games
+        # policies, from 11-20/21.
+        - alert: KopiurBackupStaleCritical
+          annotations:
+            summary: >-
+              Policy {{ $labels.namespace }}/{{ $labels.policy }} has had no
+              successful backup for {{ $value | humanizeDuration }}.
+            description: >-
+              List its Snapshots (`kubectl -n {{ $labels.namespace }} get
+              snapshots.kopiur.home-operations.com`) and read the newest failed
+              one's message. If the mover pod is stuck in ContainerCreating on a
+              FailedMount, check PersistentVolumeStatsMissing for the source PVC.
+          expr: |
+            time() - max by (namespace, policy) (kopiur_snapshot_last_success_timestamp_seconds) > 4 * 86400
+          for: 30m
+          labels:
+            severity: critical
     - name: kopiur-replication.rules
       rules:
         # A failed replication Job already pages through the stock
