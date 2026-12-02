@@ -12,24 +12,59 @@ spec:
   values:
     controllers:
       recyclarr:
-        type: cronjob
-        cronjob:
-          schedule: "@daily"
-          successfulJobsHistory: 1
-          failedJobsHistory: 1
+        # Recyclarr 9 is a long-running server that schedules its own syncs
+        # (default: daily at midnight; `server.schedule.cron` in settings.yml).
+        # The v9 image refuses CLI args such as `sync` (docker/entrypoint.sh
+        # exits 1), so the v8 CronJob running `args: [sync]` cannot carry over.
+        # One server owns /config (it takes a directory lock), and the claim is
+        # RWO, so Recreate stops the old pod before the new one mounts it.
+        type: deployment
+        strategy: Recreate
         containers:
           app:
             image:
               repository: ghcr.io/recyclarr/recyclarr
               # renovate: datasource=docker depName=ghcr.io/recyclarr/recyclarr
-              tag: 8.8.1
-            args:
-              - "sync"
+              tag: 9.0.0
             env:
               TZ: "${TIMEZONE}"
+              # Defaults kept on purpose: RECYCLARR_CONFIG_DIR=/config (image),
+              # data dir = /config, state dir = /config/state. That is where v8
+              # left its state on this claim, so the TRaSH-ID <-> Sonarr/Radarr
+              # ID mapping carries over without a move.
             envFrom:
+              # SONARR_API_KEY / RADARR_API_KEY for !env_var in recyclarr.yml,
+              # and RECYCLARR_API_KEY: the server will not start without a key
+              # of at least 32 characters (OpenBao secret/recyclarr).
               - secretRef:
                   name: recyclarr-secret
+            probes:
+              # The first start clones the TRaSH resource providers before the
+              # server listens; upstream's chart allows 5 minutes for that.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /livez
+                    port: &mgmt 7983
+                  periodSeconds: 2
+                  failureThreshold: 150
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /livez
+                    port: *mgmt
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /readyz
+                    port: *mgmt
+                  periodSeconds: 5
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -37,9 +72,9 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 64Mi
+                memory: 128Mi
               limits:
-                memory: 256Mi
+                memory: 512Mi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -47,6 +82,12 @@ spec:
         runAsGroup: 568
         fsGroup: 568
         fsGroupChangePolicy: OnRootMismatch
+    service:
+      app:
+        controller: recyclarr
+        ports:
+          http:
+            port: 7982
     persistence:
       config:
         existingClaim: *app
@@ -59,4 +100,8 @@ spec:
           - path: /config/recyclarr.yml
             subPath: recyclarr.yml
             readOnly: true
-
+      # .NET writes temp files there; the root filesystem is read-only.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
