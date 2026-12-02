@@ -8,18 +8,20 @@ spec:
   groups:
     - name: meteo-devnonce-flush.rules
       rules:
-        # A run every minute makes a single failure noise (Meteo blips), so this
-        # fires only when failed Jobs keep appearing: ttlSecondsAfterFinished
-        # (1 h) clears each one, and three failures stay at most. A revoked or
-        # rotated API key fails every run and keeps this firing.
-        - alert: MeteoDevNonceFlushFailing
+        # Measured on the last SUCCESSFUL run, not on failed Jobs, so it does not
+        # depend on the TTL or failedJobsHistory, and it also catches a
+        # suspended CronJob or one that stops scheduling. 30 min of no success
+        # is ~30 missed runs: a revoked or rotated API key (HTTP 401 every run),
+        # not a blip. Silent until the first success, because the metric does
+        # not exist before one.
+        - alert: MeteoDevNonceFlushStale
           annotations:
             summary: >-
-              The MeteoScientific DevNonce clear for tracker 1F keeps failing, so
-              its next rejoin will be refused. Check `kubectl logs -n home
-              job/<latest meteo-devnonce-flush job>` (HTTP 401 = API key).
+              The MeteoScientific DevNonce clear for tracker 1F has not succeeded
+              in 30 min, so its next rejoin will be refused. Check `kubectl logs
+              -n home job/<latest meteo-devnonce-flush job>` (HTTP 401 = API key).
           expr: |
-            count(kube_job_status_failed{namespace="home", job_name=~"meteo-devnonce-flush.*"} > 0) >= 3
-          for: 30m
+            time() - max(kube_cronjob_status_last_successful_time{namespace="home", cronjob="meteo-devnonce-flush"}) > 1800
+          for: 5m
           labels:
             severity: warning

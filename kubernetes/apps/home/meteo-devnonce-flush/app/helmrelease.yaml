@@ -37,7 +37,12 @@ spec:
           successfulJobsHistory: 1
           failedJobsHistory: 3
           backoffLimit: 0
-          ttlSecondsAfterFinished: 3600
+          # Shorter than the stock KubeJobFailed's 15 m `for`, so one failed run
+          # (a Meteo blip) is deleted before that alert can fire. A run every
+          # minute will see blips. MeteoDevNonceFlushStale (prometheusrule.yaml)
+          # catches a real outage instead. Same pattern as
+          # network/tailscale/resources/mss-clamp-cronjob.yaml.
+          ttlSecondsAfterFinished: 600
         pod:
           restartPolicy: Never
         containers:
