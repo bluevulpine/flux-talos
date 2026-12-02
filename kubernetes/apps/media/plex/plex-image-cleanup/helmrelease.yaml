@@ -24,14 +24,19 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         cronjob:
-          schedule: "30 8 1 1,4,7,10 *"  # Quarterly: 1st of Jan, Apr, Jul, Oct at 8:30 AM
+          schedule: "30 8 1 1,4,7,10 *" # Quarterly: 1st of Jan, Apr, Jul, Oct at 8:30 AM
           successfulJobsHistory: 1
         containers:
           app:
             image:
-              repository: docker.io/meisnate12/plex-image-cleanup
-              # renovate: datasource=docker depName=docker.io/meisnate12/plex-image-cleanup
-              tag: v1.0.2
+              # Plex-Image-Cleanup was renamed ImageMaid and moved to the Kometa
+              # team; the old meisnate12 image stopped at v1.0.2 (2024-01), so
+              # Renovate flagged it abandoned while fixes ship here. Same env
+              # vars, same run-once behaviour without SCHEDULE. The controller
+              # keeps its old name so the runbooks' suspend/resume steps hold.
+              repository: docker.io/kometateam/imagemaid
+              # renovate: datasource=docker depName=docker.io/kometateam/imagemaid
+              tag: v1.3.0
             env:
               PLEX_URL: http://plex.media.svc.cluster.local:32400
               PLEX_PATH: /data/plex_config/Library/Application Support/Plex Media Server
@@ -63,8 +68,9 @@ spec:
         runAsGroup: 568
         fsGroup: 568
         fsGroupChangePolicy: OnRootMismatch
-        supplementalGroups: [10000]
-        seccompProfile: { type: RuntimeDefault }
+        supplementalGroups:
+          - 10000
+        seccompProfile: {type: RuntimeDefault}
       affinity:
         podAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -72,7 +78,8 @@ spec:
                 matchExpressions:
                   - key: app.kubernetes.io/name
                     operator: In
-                    values: ["plex"]
+                    values:
+                      - "plex"
               topologyKey: kubernetes.io/hostname
     persistence:
       config:
