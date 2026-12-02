@@ -34,12 +34,22 @@ tests:
         values: 1x120
       - series: kube_pod_owner{namespace="games", pod="mover", owner_kind="Job", uid="job"}
         values: 1x120
+      # Actions runner pod (EphemeralRunner owner) on a volume with no stats. Must not fire.
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="actions-runner-system", pod="runner-x", persistentvolumeclaim="runner-work", uid="runner"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="actions-runner-system", pod="runner-x", phase="Running", uid="runner"}
+        values: 1x120
+      - series: kube_pod_owner{namespace="actions-runner-system", pod="runner-x", owner_kind="EphemeralRunner", uid="runner"}
+        values: 1x120
       # Pod not Running (Pending on a FailedMount). Must not fire: KopiurBackupStale* and the stock
       # pod alerts cover that, and a pod that never started has no stats to lose.
       - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="satisfactory-0", persistentvolumeclaim="satisfactory", uid="pending"}
         values: 1x120
+      # kube-state-metrics exports one series per phase: Running=0 and Pending=1.
       - series: kube_pod_status_phase{namespace="games", pod="satisfactory-0", phase="Running", uid="pending"}
         values: 0x120
+      - series: kube_pod_status_phase{namespace="games", pod="satisfactory-0", phase="Pending", uid="pending"}
+        values: 1x120
       # Two kube-state-metrics replicas export the same pod: still one alert, not a
       # many-to-many match error.
       - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="sf-0", persistentvolumeclaim="sf-gamedata", uid="dup", instance="ksm-a"}

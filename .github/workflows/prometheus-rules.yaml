@@ -5,13 +5,15 @@ name: Prometheus Rules
 # promtool on every PrometheusRule, plus the unit tests in tests/prometheus-rules/. The cluster's
 # admission webhook would reject a malformed rule too, but only when Flux applies it after the
 # merge; this catches it on the PR. See scripts/check-prometheus-rules.sh for the why of the tests.
+# The paths filter takes every manifest, not just *prometheusrule*.yaml, so a rule in a file named
+# anything else is still checked when only that file changes; the job runs in seconds.
 on:
   workflow_dispatch:
   pull_request:
     branches:
       - main
     paths:
-      - "kubernetes/**/*prometheusrule*.yaml"
+      - kubernetes/**/*.yaml
       - tests/prometheus-rules/**
       - scripts/check-prometheus-rules.sh
       - .github/workflows/prometheus-rules.yaml
@@ -19,7 +21,7 @@ on:
     branches:
       - main
     paths:
-      - "kubernetes/**/*prometheusrule*.yaml"
+      - kubernetes/**/*.yaml
       - tests/prometheus-rules/**
       - scripts/check-prometheus-rules.sh
       - .github/workflows/prometheus-rules.yaml
@@ -32,8 +34,10 @@ permissions:
   contents: read
 
 env:
-  # Keep in step with the cluster's Prometheus (kube-prometheus-stack), so promtool parses PromQL
-  # exactly as the running server does.
+  # Tracks Prometheus releases. The cluster's Prometheus comes from the kube-prometheus-stack
+  # chart default, which usually catches up a little later, so for a short window CI's promtool
+  # can be newer than the server: it could then accept a brand-new PromQL feature the running
+  # server rejects. The admission webhook still catches that at apply time.
   # renovate: datasource=docker depName=quay.io/prometheus/prometheus
   PROMETHEUS_VERSION: v3.16.0
 
