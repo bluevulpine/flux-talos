@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: meteo-devnonce-flush
+spec:
+  groups:
+    - name: meteo-devnonce-flush.rules
+      rules:
+        # Measured on the last SUCCESSFUL run, not on failed Jobs, so it does not
+        # depend on the TTL or failedJobsHistory, and it also catches a
+        # suspended CronJob or one that stops scheduling. 30 min of no success
+        # is ~30 missed runs: a revoked or rotated API key (HTTP 401 every run),
+        # not a blip. `absent()` covers a CronJob that has never succeeded (the
+        # metric only exists after a first success), e.g. a first deploy with a
+        # bad key or endpoint, which the 600 s TTL hides from KubeJobFailed.
+        # Same form as network/tailscale's mss-clamp rule.
+        - alert: MeteoDevNonceFlushStale
+          annotations:
+            summary: >-
+              The MeteoScientific DevNonce clear for tracker 1F has not succeeded
+              in 30 min, so its next rejoin will be refused. Check `kubectl logs
+              -n home job/<latest meteo-devnonce-flush job>` (HTTP 401 = API key).
+          expr: |
+            (time() - max(kube_cronjob_status_last_successful_time{namespace="home", cronjob="meteo-devnonce-flush"}) > 1800)
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="home", cronjob="meteo-devnonce-flush"})
+          for: 5m
+          labels:
+            severity: warning

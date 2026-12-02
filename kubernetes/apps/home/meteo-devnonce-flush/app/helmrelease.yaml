@@ -1,0 +1,87 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app meteo-devnonce-flush
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: meteo-devnonce-flush
+  interval: 1h
+  values:
+    # Why this exists: SenseCAP T1000 tracker "1F" (DevEUI 2cf7f1c05460001f) sends
+    # DevNonce 65535 on every OTAA join. It is a LoRaWAN 1.0.4 device, whose
+    # DevNonce only counts up, and its counter is pinned at the 16-bit maximum.
+    # MeteoScientific (hosted ChirpStack v4) rejects a DevNonce it has already
+    # seen ("OTAA: DevNonce has already been used"), so every rejoin fails until
+    # the device's used-nonce list is cleared. Clearing it lets 65535 through
+    # once; if the tracker then misses that join accept, it is stranded again.
+    # That happened 2026-11-23: 1F sat a week retrying, unheard.
+    # bvn-homelab/lorawan docs/sensecap-t1000.md has the history.
+    #
+    # Cost: clearing the list disables ChirpStack's replay protection for this
+    # one device, so a captured join request could be replayed to reset its
+    # session. Accepted for a GPS tag (Derek, 2026-11-30). Remove this app once
+    # 1F's counter is reset (firmware update or Seeed's LoRa config restore).
+    controllers:
+      meteo-devnonce-flush:
+        type: cronjob
+        cronjob:
+          # Every minute. 1F retries in bursts of ~8 join requests over 3-4 min,
+          # roughly every 6 h (Meteo events 2026-11-29/30). Each clear admits
+          # one request, so a burst gets 3-4 chances at a join accept instead
+          # of one. Clearing an active device's list does not touch its session.
+          schedule: "* * * * *"
+          concurrencyPolicy: Forbid
+          successfulJobsHistory: 1
+          failedJobsHistory: 3
+          backoffLimit: 0
+          # Shorter than the stock KubeJobFailed's 15 m `for`, so one failed run
+          # (a Meteo blip) is deleted before that alert can fire. A run every
+          # minute will see blips. MeteoDevNonceFlushStale (prometheusrule.yaml)
+          # catches a real outage instead. Same pattern as
+          # network/tailscale/resources/mss-clamp-cronjob.yaml.
+          ttlSecondsAfterFinished: 600
+        pod:
+          restartPolicy: Never
+        containers:
+          app:
+            image:
+              repository: docker.io/curlimages/curl
+              tag: 8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+            command:
+              - /bin/sh
+              - -c
+              # -f fails the Job on an HTTP error, e.g. a revoked key (401).
+              - >-
+                curl -fsS --max-time 20 -o /dev/null -w 'HTTP %{http_code}\n'
+                -X DELETE -H "Grpc-Metadata-Authorization: Bearer $METEO_API_KEY"
+                https://console.meteoscientific.com/api/devices/2cf7f1c05460001f/dev-nonces
+            envFrom:
+              - secretRef:
+                  name: meteo-devnonce-flush-secret
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
