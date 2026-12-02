@@ -4,9 +4,9 @@ kind: ConfigMap
 metadata:
   name: recyclarr-configmap
 data:
-  recyclarr.yml: |
-    # yaml-language-server: $schema=https://schemas.recyclarr.dev/v8/config-schema.json
-    # Configuration for Recyclarr v8 - syncs TRaSH Guides quality profiles
+  recyclarr.yml: |-
+    # yaml-language-server: $schema=https://schemas.recyclarr.dev/v9/config-schema.json
+    # Configuration for Recyclarr v9 - syncs TRaSH Guides quality profiles
     # Docs: https://recyclarr.dev
 
     sonarr:
