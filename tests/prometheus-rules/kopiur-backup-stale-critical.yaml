@@ -1,0 +1,50 @@
+---
+# KopiurBackupStaleCritical: a policy with no successful backup for 4 days pages, whatever the
+# cause. The warning-level KopiurBackupStale fired for the games policies from 2026-11-20 until
+# the 11-30 recovery and was never escalated; this is the escalation.
+rule_files:
+  - ../../kubernetes/apps/kopiur-system/kopiur/app/prometheusrule.yaml
+
+evaluation_interval: 5m
+
+# Samples every 5m, not hourly: an instant query looks back only 5m, so sparser samples make the
+# series vanish between them and reset the `for` timer.
+
+tests:
+  - interval: 5m
+    input_series:
+      # Last success at t=0 and never again. 4 days later the threshold is crossed; with
+      # `for: 30m` it fires from 4d30m.
+      - series: kopiur_snapshot_last_success_timestamp_seconds{namespace="games", policy="valheim", pod="kopiur-a"}
+        values: 0x1600
+      # The same policy from a second exporter replica: `max by (namespace, policy)` keeps it to
+      # one alert.
+      - series: kopiur_snapshot_last_success_timestamp_seconds{namespace="games", policy="valheim", pod="kopiur-b"}
+        values: 0x1600
+      # Backed up every 5 minutes: never stale.
+      - series: kopiur_snapshot_last_success_timestamp_seconds{namespace="home", policy="esphome", pod="kopiur-a"}
+        values: 0+300x1600
+    alert_rule_test:
+      # 3 days without a backup is still only the warning's business.
+      - eval_time: 3d
+        alertname: KopiurBackupStaleCritical
+        exp_alerts: []
+      # 4d10m: over the threshold, but still inside `for: 30m`.
+      - eval_time: 4d10m
+        alertname: KopiurBackupStaleCritical
+        exp_alerts: []
+      - eval_time: 5d
+        alertname: KopiurBackupStaleCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: games
+              policy: valheim
+            exp_annotations:
+              summary: >-
+                Policy games/valheim has had no successful backup for 5d 0h 0m 0s.
+              description: >-
+                List its Snapshots (`kubectl -n games get snapshots.kopiur.home-operations.com`)
+                and read the newest failed one's message. If the mover pod is stuck in
+                ContainerCreating on a FailedMount, check PersistentVolumeStatsMissing for the
+                source PVC.
