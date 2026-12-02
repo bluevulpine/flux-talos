@@ -12,8 +12,10 @@ spec:
         # depend on the TTL or failedJobsHistory, and it also catches a
         # suspended CronJob or one that stops scheduling. 30 min of no success
         # is ~30 missed runs: a revoked or rotated API key (HTTP 401 every run),
-        # not a blip. Silent until the first success, because the metric does
-        # not exist before one.
+        # not a blip. `absent()` covers a CronJob that has never succeeded (the
+        # metric only exists after a first success), e.g. a first deploy with a
+        # bad key or endpoint, which the 600 s TTL hides from KubeJobFailed.
+        # Same form as network/tailscale's mss-clamp rule.
         - alert: MeteoDevNonceFlushStale
           annotations:
             summary: >-
@@ -21,7 +23,9 @@ spec:
               in 30 min, so its next rejoin will be refused. Check `kubectl logs
               -n home job/<latest meteo-devnonce-flush job>` (HTTP 401 = API key).
           expr: |
-            time() - max(kube_cronjob_status_last_successful_time{namespace="home", cronjob="meteo-devnonce-flush"}) > 1800
+            (time() - max(kube_cronjob_status_last_successful_time{namespace="home", cronjob="meteo-devnonce-flush"}) > 1800)
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="home", cronjob="meteo-devnonce-flush"})
           for: 5m
           labels:
             severity: warning
