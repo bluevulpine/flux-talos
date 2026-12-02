@@ -319,10 +319,10 @@ spec:
               # times on 2026-10-24; #2280 review). The paid Anthropic stage was
               # attached to this name alone at first; later the same day
               # spark-main got it too while Nous was out of credit (it renews on
-              # the 5th of each month; $19.83 left on 2026-11-12), so today the
-              # two chains are identical. The name stays: it is
-              # cheap, and dropping Haiku from spark-main again once Nous has
-              # credit is a one-line change that leaves hindsight's chain alone.
+              # the 5th of each month; $19.83 left on 2026-11-12). Derek kept it
+              # there on 2026-12-02 as a second fallback behind Nous, so the two
+              # chains are identical. The name stays: it is cheap, and lets the
+              # two chains diverge again with a one-line change to either.
               # The "one more rename" the privacy note describes.
               - model_name: hindsight-main
                 litellm_params:
