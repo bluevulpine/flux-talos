@@ -1,0 +1,66 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Prometheus Rules
+
+# promtool on every PrometheusRule, plus the unit tests in tests/prometheus-rules/. The cluster's
+# admission webhook would reject a malformed rule too, but only when Flux applies it after the
+# merge; this catches it on the PR. See scripts/check-prometheus-rules.sh for the why of the tests.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "kubernetes/**/*prometheusrule*.yaml"
+      - tests/prometheus-rules/**
+      - scripts/check-prometheus-rules.sh
+      - .github/workflows/prometheus-rules.yaml
+  push:
+    branches:
+      - main
+    paths:
+      - "kubernetes/**/*prometheusrule*.yaml"
+      - tests/prometheus-rules/**
+      - scripts/check-prometheus-rules.sh
+      - .github/workflows/prometheus-rules.yaml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with the cluster's Prometheus (kube-prometheus-stack), so promtool parses PromQL
+  # exactly as the running server does.
+  # renovate: datasource=docker depName=quay.io/prometheus/prometheus
+  PROMETHEUS_VERSION: v3.16.0
+
+jobs:
+  main:
+    name: Prometheus Rules - promtool
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install promtool
+        # Copied out of the official image rather than downloaded from the release tarball: the
+        # image tag is what Renovate tracks, and it is the same binary the cluster runs.
+        run: |-
+          set -euo pipefail
+          id=$(docker create "quay.io/prometheus/prometheus:${PROMETHEUS_VERSION}-distroless")
+          docker cp "$id:/bin/promtool" /usr/local/bin/promtool
+          docker rm "$id" >/dev/null
+          promtool --version
+
+      - name: Check rules and run tests
+        run: |-
+          set -euo pipefail
+          yq --version   # mikefarah yq v4 is preinstalled on ubuntu-latest
+          scripts/check-prometheus-rules.sh

@@ -1,0 +1,83 @@
+---
+# PersistentVolumeStatsMissing: a running pod mounts a PVC the kubelet reports no stats for.
+# Modelled on the 2026-11-17 NVMe-oF incident: the games volumes lost their controllers and the
+# kubelet's NodeGetVolumeStats calls failed, so kubelet_volume_stats_* went absent while the pods
+# kept running. Backup and CI runner pods (Job/EphemeralRunner owners) are excluded on purpose:
+# their volumes come and go faster than the kubelet's stats cycle, and in the 30-day backtest they
+# were the only noise.
+rule_files:
+  - ../../kubernetes/apps/observability/kube-prometheus-stack/app/prometheusrule.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # Dead volume: running StatefulSet pod, no kubelet stats. Must fire.
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="valheim-0", persistentvolumeclaim="valheim", uid="dead"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="games", pod="valheim-0", phase="Running", uid="dead"}
+        values: 1x120
+      - series: kube_pod_owner{namespace="games", pod="valheim-0", owner_kind="StatefulSet", uid="dead"}
+        values: 1x120
+      # Healthy volume: stats present. Must not fire.
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="home", pod="esphome-0", persistentvolumeclaim="esphome", uid="healthy"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="home", pod="esphome-0", phase="Running", uid="healthy"}
+        values: 1x120
+      - series: kubelet_volume_stats_capacity_bytes{namespace="home", persistentvolumeclaim="esphome", node="brokkr02"}
+        values: 1e9x120
+      # kopiur mover pod (Job owner) on a volume with no stats. Must not fire.
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="mover", persistentvolumeclaim="valheim-cache", uid="job"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="games", pod="mover", phase="Running", uid="job"}
+        values: 1x120
+      - series: kube_pod_owner{namespace="games", pod="mover", owner_kind="Job", uid="job"}
+        values: 1x120
+      # Pod not Running (Pending on a FailedMount). Must not fire: KopiurBackupStale* and the stock
+      # pod alerts cover that, and a pod that never started has no stats to lose.
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="satisfactory-0", persistentvolumeclaim="satisfactory", uid="pending"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="games", pod="satisfactory-0", phase="Running", uid="pending"}
+        values: 0x120
+      # Two kube-state-metrics replicas export the same pod: still one alert, not a
+      # many-to-many match error.
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="sf-0", persistentvolumeclaim="sf-gamedata", uid="dup", instance="ksm-a"}
+        values: 1x120
+      - series: kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="games", pod="sf-0", persistentvolumeclaim="sf-gamedata", uid="dup", instance="ksm-b"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="games", pod="sf-0", phase="Running", uid="dup", instance="ksm-a"}
+        values: 1x120
+      - series: kube_pod_status_phase{namespace="games", pod="sf-0", phase="Running", uid="dup", instance="ksm-b"}
+        values: 1x120
+    alert_rule_test:
+      # Still inside `for: 1h`: pending, not firing.
+      - eval_time: 30m
+        alertname: PersistentVolumeStatsMissing
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: PersistentVolumeStatsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: games
+              persistentvolumeclaim: valheim
+            exp_annotations:
+              summary: >-
+                PVC games/valheim is mounted by a running pod but the kubelet reports no stats
+                for it.
+              description: &description >-
+                The volume is probably dead under the pod (I/O errors). Check the CSI node
+                plugin's logs on the pod's node for NodeGetVolumeStats errors. For a tns-csi
+                NVMe-oF volume with no controller left in /sys/class/nvme, recovery is a full
+                unstage: stop every pod using the PVC (including kopiur Snapshot jobs), let the
+                kubelet unmount, then start it again.
+          - exp_labels:
+              severity: critical
+              namespace: games
+              persistentvolumeclaim: sf-gamedata
+            exp_annotations:
+              summary: >-
+                PVC games/sf-gamedata is mounted by a running pod but the kubelet reports no
+                stats for it.
+              description: *description
