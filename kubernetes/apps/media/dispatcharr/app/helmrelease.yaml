@@ -148,9 +148,11 @@ spec:
             resources:
               requests:
                 cpu: 50m
-                memory: 256Mi
+                memory: 512Mi
+              # Steady-state ~960 MiB (14d median; EPG data held in memory, not
+              # a spike), so 1Gi kept it at 94% with OOM alerts firing.
               limits:
-                memory: 1Gi
+                memory: 2Gi
           redis:
             image:
               repository: docker.io/valkey/valkey
