@@ -16,7 +16,7 @@ services:
     # Pin by digest: Renovate does not see this file. Bump by hand from
     # https://github.com/project-zot/zot/releases and update the digest
     # (`skopeo inspect --raw docker://ghcr.io/project-zot/zot:<tag> | sha256sum` gives the index digest).
-    image: ghcr.io/project-zot/zot:v2.1.23@sha256:9d3de83ac2099e6f4843045b4c9b65b7e8baf40f92d28f54906dee9d4d390fd7
+    image: ghcr.io/project-zot/zot:v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
     restart: unless-stopped
     # The image defaults to root. 568 is TrueNAS's `apps` user, which owns the dataset.
     user: "568:568"
