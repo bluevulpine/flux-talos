@@ -60,6 +60,30 @@ spec:
                 -c 'CREATE EXTENSION IF NOT EXISTS vector;'
           resources: *resources
           securityContext: *securityContext
+        # Read-only role for the MCP search server: it only SELECTs, so it must not
+        # own the tables or be able to write them. Created here (needs CREATEROLE, i.e.
+        # the superuser); the password is reset from OpenBao on every run, like
+        # postgres-init does for the app role. SELECT is granted in the schema
+        # container below, as the table owner. default_transaction_read_only is a
+        # second lock: even a stray grant cannot make this role write.
+        - name: 03-ro-role
+          image: *image
+          envFrom: *envFrom
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              PGPASSWORD="$${INIT_POSTGRES_SUPER_PASS}" psql -v ON_ERROR_STOP=1 \
+                -h "$${INIT_POSTGRES_HOST}" -U postgres -d "$${INIT_POSTGRES_DBNAME}" \
+                -v ro_user="$${RO_POSTGRES_USER}" -v ro_pass="$${RO_POSTGRES_PASS}" <<'SQL'
+              SELECT format('CREATE ROLE %I LOGIN', :'ro_user')
+                WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'ro_user') \gexec
+              SELECT format('ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', :'ro_user', :'ro_pass') \gexec
+              SELECT format('ALTER ROLE %I SET default_transaction_read_only = on', :'ro_user') \gexec
+              SQL
+          resources: *resources
+          securityContext: *securityContext
       containers:
         # Schema, created as the app role so it owns the tables. account_id and
         # folder are stored on every chunk so views or roles can scope by
@@ -83,7 +107,8 @@ spec:
           args:
             - |
               PGPASSWORD="$${INIT_POSTGRES_PASS}" psql -v ON_ERROR_STOP=1 \
-                -h "$${INIT_POSTGRES_HOST}" -U "$${INIT_POSTGRES_USER}" -d "$${INIT_POSTGRES_DBNAME}" <<'SQL'
+                -h "$${INIT_POSTGRES_HOST}" -U "$${INIT_POSTGRES_USER}" -d "$${INIT_POSTGRES_DBNAME}" \\
+                -v ro_user="$${RO_POSTGRES_USER}" <<'SQL'
               CREATE TABLE IF NOT EXISTS mail_chunks (
                 email_id   bigint      NOT NULL,
                 chunk_no   integer     NOT NULL,
@@ -105,6 +130,10 @@ spec:
                 model      text    NOT NULL,
                 indexed_at timestamptz NOT NULL DEFAULT now()
               );
+              -- Read-only access for the search server (role made in 03-ro-role).
+              -- Existing tables now, and tables the owner creates later.
+              SELECT format('GRANT SELECT ON ALL TABLES IN SCHEMA public TO %I', :'ro_user') \gexec
+              SELECT format('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO %I', :'ro_user') \gexec
               SQL
           resources: *resources
           securityContext: *securityContext
