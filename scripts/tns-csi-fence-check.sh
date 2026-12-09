@@ -28,7 +28,12 @@ jq -rn --arg driver tns.csi.io \
   --slurpfile pvs <(k "$@" get pv) \
   --slurpfile vas <(k "$@" get volumeattachment) \
   --slurpfile nodes <(k "$@" get nodes) '
-  ($pvcs[0].items | map({key: "\(.metadata.namespace)/\(.metadata.name)", value: .spec.volumeName}) | from_entries) as $claim2pv
+  # A kubectl failure inside <(...) does not stop the script, and an empty list would read as
+  # "all fenced", so refuse to run on anything but five real lists.
+  def items($l; $what): ($l[0].items // error("tns-csi-fence-check: could not list \($what)"));
+  items($pods; "pods") as $_ | items($pvcs; "pvcs") as $_ | items($pvs; "pvs") as $_
+  | items($vas; "volumeattachments") as $_ | items($nodes; "nodes") as $_
+  | ($pvcs[0].items | map({key: "\(.metadata.namespace)/\(.metadata.name)", value: .spec.volumeName}) | from_entries) as $claim2pv
   # Block protocols only: NFS/SMB are multi-node by design and never at risk here.
   | ($pvs[0].items
       | map(select(.spec.csi.driver == $driver and ((.spec.storageClassName // "") | test("nvmeof|iscsi"))))

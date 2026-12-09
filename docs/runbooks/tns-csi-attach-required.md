@@ -83,7 +83,10 @@ If the HelmRelease is not Ready, read its message (`kubectl -n kube-system descr
 Upstream warns that with Helm 4 and a server-side-apply owner the upgrade can fail after the new
 CSIDriver is created; here helm-controller is the CSIDriver's only field manager, so this is not
 expected (an inference, not tested). If it happens, new attaches fail until the release upgrades
-cleanly; fix that before step 3.
+cleanly; fix that before step 3. Because the release sets `cleanupOnFail: true`, a failed upgrade
+also deletes the CSIDriver it had just created. That fails safe (no CSIDriver means
+attach-required) but no VolumeAttachments appear, so check `kubectl get csidriver` before reading
+the check's output as progress.
 
 ## Step 3: unstage each volume once, check it, start it again
 
@@ -142,8 +145,12 @@ stop and work it out rather than dropping `:r`.
 
 If it reports damage:
 
-- **esphome:** delete the PVC (`kubectl -n home delete pvc esphome`) before scaling up; resuming
-  the HelmRelease recreates it empty and esphome refills it on the next build.
+- **esphome:** delete the PVC (`kubectl -n home delete pvc esphome`; the chart names it after the
+  release, and its PV's `claimRef` is `home/esphome`). Helm does not put a deleted resource back on
+  `flux resume` (see 3d), so force an upgrade before scaling up:
+  `flux resume hr esphome -n home && flux reconcile hr esphome -n home --force`. Check
+  `kubectl -n home get pvc esphome` is `Bound`, then go on with 3d; esphome refills the cache on
+  its next build.
 - **valheim, satisfactory:** keep the app at zero. Take a ZFS snapshot of the zvol first
   (`sudo zfs snapshot apps/tns-csi/nvmeof/$pv@pre-repair-$(date +%Y%m%d)`), then decide between
   `xfs_repair` without `-n` (same container, without `:r`) and a kopiur restore of last night's
