@@ -13,6 +13,6 @@ spec:
   # Renovate never offered 4.x/5.x here. 4.x changed the Deployment selector label
   # (component -> controller): the first upgrade needs the Deployment deleted (PVC kept).
   ref:
-    tag: 5.3.0
+    tag: 5.4.0
   url: oci://ghcr.io/bjw-s-labs/helm/app-template
 
