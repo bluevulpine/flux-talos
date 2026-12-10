@@ -135,12 +135,20 @@ spec:
         allowVolumeExpansion: true
 
     csiDriver:
-      # Chart 0.21 flipped the default to true. The field is immutable on the
-      # existing CSIDriver (false), and the chart fails the release on a
-      # mismatch until the object is deleted by hand. Pinned to today's value so
-      # the 0.24 upgrade is a plain upgrade; moving to true (attach controller
-      # enforces RWO across nodes, upstream #291) is its own change.
-      attachRequired: false
+      # true: Kubernetes creates a VolumeAttachment per volume and will not
+      # attach an RWO volume to a new node until the old node has unstaged it.
+      # With false (our value until 2026-12), a drain could stage an NVMe-oF
+      # volume on the new node while the old one still had xfs mounted
+      # read-write: upstream #291, two clusters with corrupted filesystems. Our
+      # four NVMe-oF volumes each moved nodes ~10 times that way.
+      #
+      # The field is immutable and the chart fails the release while the live
+      # CSIDriver disagrees, so this lands with `kubectl delete csidriver
+      # tns.csi.io` and a full unstage of every NVMe-oF volume:
+      # docs/runbooks/tns-csi-attach-required.md. It does not fence a node that
+      # is partitioned but still running: NAS-side fencing (`fencing.enabled`)
+      # is iSCSI-only (upstream #299).
+      attachRequired: true
 
     snapshots:
       enabled: true
