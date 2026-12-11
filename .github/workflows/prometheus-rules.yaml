@@ -39,7 +39,7 @@ env:
   # can be newer than the server: it could then accept a brand-new PromQL feature the running
   # server rejects. The admission webhook still catches that at apply time.
   # renovate: datasource=docker depName=quay.io/prometheus/prometheus
-  PROMETHEUS_VERSION: v3.16.0
+  PROMETHEUS_VERSION: v3.17.0
 
 jobs:
   main:
