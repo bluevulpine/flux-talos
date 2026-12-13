@@ -237,6 +237,13 @@ spec:
         # are completely outside cert-manager, so the cluster's certificate
         # alerts are silent about them and an expiry would be the first anyone
         # hears of it. 14 days leaves room for several renewal attempts.
+        #
+        # max, not min: Traefik keeps exporting the replaced certificate's
+        # series (its own `serial` label) after a renewal, until the container
+        # restarts. With min, the dead serial wins and the alert fires ~16 days
+        # after every successful renewal (account/chat/matrix.derekjacobs.dev,
+        # 2026-12-11: renewed 11-25 to 2027-02-23, old serial still at 12-25).
+        # The newest certificate per name is the one Traefik serves.
         - alert: PangolinCertificateExpiringSoon
           annotations:
             summary: >-
@@ -246,7 +253,7 @@ spec:
               alert covers them. Check
               `ssh root@pangolin docker logs traefik | grep -i acme`.
           expr: |
-            (min by (cn) (traefik_tls_certs_not_after) - time()) / 86400 < 14
+            (max by (cn) (traefik_tls_certs_not_after) - time()) / 86400 < 14
           for: 1h
           labels:
             severity: warning
