@@ -25,7 +25,7 @@ spec:
             image:
               repository: ghcr.io/recyclarr/recyclarr
               # renovate: datasource=docker depName=ghcr.io/recyclarr/recyclarr
-              tag: 9.0.0
+              tag: 9.1.0
             env:
               TZ: "${TIMEZONE}"
               # Defaults kept on purpose: RECYCLARR_CONFIG_DIR=/config (image),
