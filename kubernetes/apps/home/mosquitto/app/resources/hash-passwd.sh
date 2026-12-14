@@ -18,6 +18,8 @@
 # The markers MOSQUITTO_PASSWD_REJECTED and MOSQUITTO_PASSWD_APPLIED are matched
 # by the vlogs rule MosquittoPasswdRejected (observability/vmalert): it fires
 # while the newer of the two is a rejection. Keep the strings in step.
+#
+# HASH_LOG_TAG names the caller in log lines (init-passwd sets it; default hasher).
 
 hash_passwd() {
   src=/mosquitto/config-src/passwd.conf
@@ -25,24 +27,32 @@ hash_passwd() {
   # rename: the broker never sees a half-written file.
   new=/mosquitto/config/.passwd.new
 
+  tag="[${HASH_LOG_TAG:-hasher}]"
   # Drop CR, blank, whitespace-only and comment lines; mosquitto_passwd would
-  # reject all but the first. `|| true`: grep exits 1 when nothing survives, and
-  # the empty-output check below handles that case with a clear message.
-  tr -d '\r' < "$src" | grep -Ev '^[[:space:]]*(#|$)' > "$new" || true
+  # reject all but the first. Strip leading whitespace too: "  alice:pw" hashes
+  # as user "  alice", passes every check below and then cannot log in.
+  # Trailing whitespace stays, because it is part of the password. `|| true`:
+  # grep exits 1 when nothing survives, and the empty-output check below
+  # handles that case with a clear message.
+  tr -d '\r' < "$src" | sed 's/^[[:space:]]*//' | grep -Ev '^(#|$)' > "$new" || true
   chmod 600 "$new"
 
   if ! mosquitto_passwd -U "$new"; then
-    echo "[hasher] MOSQUITTO_PASSWD_REJECTED: mosquitto_passwd -U failed; keeping the previous passwd.conf"
+    echo "$tag MOSQUITTO_PASSWD_REJECTED: mosquitto_passwd -U failed; keeping the previous passwd.conf"
     rm -f "$new"
     return 1
   fi
   # Belt and braces: exit 0 is not proof. Every line must now be user:$6$/$7$hash,
   # and an empty file would lock everyone out just as surely.
   if [ ! -s "$new" ] || grep -Evq '^[^:]+:\$[67]\$' "$new"; then
-    echo "[hasher] MOSQUITTO_PASSWD_REJECTED: output empty or not fully hashed; keeping the previous passwd.conf"
+    echo "$tag MOSQUITTO_PASSWD_REJECTED: output empty or not fully hashed; keeping the previous passwd.conf"
     rm -f "$new"
     return 1
   fi
+  # mv installs a new file owned by the caller, where the old cp kept the existing
+  # one. That is safe only while every container runs as the same uid (1000, the
+  # pod securityContext): give init-passwd or the hasher another runAsUser and
+  # the broker can no longer read this mode-600 file.
   mv "$new" /mosquitto/config/passwd.conf
-  echo "[hasher] MOSQUITTO_PASSWD_APPLIED: $(wc -l < /mosquitto/config/passwd.conf) users hashed"
+  echo "$tag MOSQUITTO_PASSWD_APPLIED: $(wc -l < /mosquitto/config/passwd.conf) users hashed"
 }

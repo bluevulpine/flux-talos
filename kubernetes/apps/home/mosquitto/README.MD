@@ -56,3 +56,12 @@ passwd.conf: |
   godmode:supersecret
   basicaccess:basic
   neato:neato
+```
+
+`passwd.conf` is plaintext `user:password`, one per line, hashed in the pod by
+`app/resources/hash-passwd.sh`. Comment, blank and whitespace-only lines, CRLF
+endings and leading whitespace are stripped first (`mosquitto_passwd -U` rejects
+the first three). If it rejects anything else, such as a line with no `:`, the
+previous hashed file stays in place: the broker carries on with the old
+passwords, the edit does not apply, and `MosquittoPasswdRejected` fires. Before
+2026-12-14 a single blank line locked out every client instead.

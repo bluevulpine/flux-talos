@@ -41,6 +41,7 @@ spec:
               # client, which is what the old script did.
               - |
                 set -eu
+                HASH_LOG_TAG=init-passwd
                 . /mosquitto/scripts/hash-passwd.sh
                 hash_passwd
                 cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf
