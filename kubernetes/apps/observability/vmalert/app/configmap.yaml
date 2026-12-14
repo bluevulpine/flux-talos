@@ -167,6 +167,45 @@ data:
                 If the field is known-broken and the cause is understood, add it to
                 KNOWN_DEAD in collector.py with the date and reason — that silences
                 this alert for that field while still reporting it if it recovers.
+      # Mosquitto's hasher (home/mosquitto, resources/hash-passwd.sh) refusing a
+      # passwd.conf from the OpenBao `mosquitto` key. Since the 2026-12-14 fix a
+      # rejected file no longer takes the broker down: the hasher keeps the last
+      # good file, or init-passwd crash-loops the pod at start. So nothing else
+      # notices, and the edit that was meant to land (a new user, a rotated
+      # password) silently did not. Before the fix, one blank line in that key
+      # locked out all 124 clients for 25 minutes.
+      #
+      # The rejection is logged once per secret change, not on every 5s pass, so a
+      # bare count would clear after the window while the bad secret is still in
+      # place. Instead, fire while the NEWEST outcome is a rejection (the
+      # kia-trip-archiver pattern above): the first MOSQUITTO_PASSWD_APPLIED after a
+      # fixed secret clears it. Both markers are new and unique to hash_passwd.
+      - name: mosquitto
+        type: vlogs
+        interval: 15m
+        rules:
+          - alert: MosquittoPasswdRejected
+            # _time:7d, half the 14d retention: a rejection nobody fixes for a week
+            # ages out and clears. Successes are logged only on a secret change or
+            # a pod start, so a shorter window would drop the newest outcome sooner.
+            expr: >-
+              _time:7d ("MOSQUITTO_PASSWD_REJECTED" or "MOSQUITTO_PASSWD_APPLIED")
+              | sort by (_time) desc | limit 1
+              | filter "MOSQUITTO_PASSWD_REJECTED"
+              | stats count() as events | filter events:>0
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Mosquitto rejected passwd.conf; the change was not applied'
+              description: >-
+                hash_passwd refused the passwd.conf in OpenBao key `mosquitto`. The
+                broker is still serving the previous passwords, so the latest edit
+                did not take effect. If mosquitto-0 is in CrashLoopBackOff, it
+                rejected the file at startup and the broker is down. Usual cause: a
+                blank, whitespace-only or `#` line (those are now stripped), or a
+                line that is not `user:password`. Log: Grafana → Explore →
+                VictoriaLogs: "MOSQUITTO_PASSWD_REJECTED". Fix the key, then
+                force-sync the ExternalSecret.
       # Plex's SQLite lock-contention warnings, as the early sign of the
       # 2026-11-02 outage: on the then-RWX (Longhorn NFS) config volume every
       # SQLite lock was a network round trip, view-state writes queued 0.6-1 s
