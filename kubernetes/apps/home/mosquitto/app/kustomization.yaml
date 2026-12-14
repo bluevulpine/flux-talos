@@ -15,6 +15,15 @@ resources:
   - ./ocirepository.yaml
   - ./dnsendpoint.yaml
 
+# Fixed name (no hash suffix) because the HelmRelease values reference it and
+# kustomize does not rewrite names inside them; reloader rolls the pod instead.
+configMapGenerator:
+  - name: mosquitto-scripts
+    files:
+      - ./resources/hash-passwd.sh
+generatorOptions:
+  disableNameSuffixHash: true
+
 patches:
   # The data claim is created IfNotPresent: on a fresh cluster Flux creates it from
   # the manifest, so it restores from backup (the DR path rehearsed in

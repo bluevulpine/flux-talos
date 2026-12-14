@@ -13,6 +13,12 @@ spec:
     controllers:
       mosquitto:
         type: statefulset
+        annotations:
+          # Roll the pod when the shared hash script changes, and only then. Not
+          # `reloader.stakater.com/auto`: that would also restart the broker on
+          # every mosquitto-secret and mosquitto-tls change, which the hasher
+          # sidecar exists to apply live with a SIGHUP.
+          configmap.reloader.stakater.com/reload: mosquitto-scripts
         initContainers:
           init-passwd:
             image:
@@ -29,13 +35,16 @@ spec:
             command:
               - sh
               - -c
+              # set -e: there is no previous passwd.conf to fall back on at pod
+              # start, so a secret hash_passwd rejects must fail the pod loudly
+              # (CrashLoopBackOff) rather than start a broker that refuses every
+              # client, which is what the old script did.
               - |
-                cp /mosquitto/config-src/passwd.conf /tmp/passwd.conf
-                chmod 600 /tmp/passwd.conf
-                mosquitto_passwd -U /tmp/passwd.conf
-                cp /tmp/passwd.conf /mosquitto/config/passwd.conf
+                set -eu
+                HASH_LOG_TAG=init-passwd
+                . /mosquitto/scripts/hash-passwd.sh
+                hash_passwd
                 cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf
-                chmod 600 /mosquitto/config/passwd.conf
         containers:
           app:
             image:
@@ -65,16 +74,16 @@ spec:
               - -c
               - |
                 set -eu
+                . /mosquitto/scripts/hash-passwd.sh
                 echo "[hasher] started at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
                 ensure_initial() {
                   if [ -f /mosquitto/config-src/passwd.conf ]; then
                     echo "[hasher] initial: hashing passwd.conf"
-                    cp /mosquitto/config-src/passwd.conf /tmp/passwd.conf
-                    chmod 600 /tmp/passwd.conf
-                    mosquitto_passwd -U /tmp/passwd.conf || true
-                    cp /tmp/passwd.conf /mosquitto/config/passwd.conf
-                    chmod 600 /mosquitto/config/passwd.conf
-                    echo "[hasher] initial: copied hashed passwd.conf to /mosquitto/config/passwd.conf"
+                    # init-passwd already hashed this secret; a failure here means
+                    # it changed in between, and the init container's file stays.
+                    if hash_passwd; then
+                      echo "[hasher] initial: copied hashed passwd.conf to /mosquitto/config/passwd.conf"
+                    fi
                     cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf || true
                     echo "[hasher] initial: copied mosquitto.conf"
                     if [ -f /mosquitto/config-src/acl.conf ]; then
@@ -108,14 +117,15 @@ spec:
                   if [ -f /mosquitto/config-src/passwd.conf ]; then
                     if ! cmp -s /mosquitto/config-src/passwd.conf /tmp/prev-passwd.conf; then
                       echo "[hasher] change detected: passwd.conf; rehashing"
+                      # Snapshot before hashing, so a rejected secret is logged once
+                      # and retried only when the secret changes again, not every 5s.
                       cp /mosquitto/config-src/passwd.conf /tmp/prev-passwd.conf
-                      cp /mosquitto/config-src/passwd.conf /tmp/passwd.conf
-                      chmod 600 /tmp/passwd.conf
-                      mosquitto_passwd -U /tmp/passwd.conf || true
-                      cp /tmp/passwd.conf /mosquitto/config/passwd.conf
-                      chmod 600 /mosquitto/config/passwd.conf
-                      echo "[hasher] updated /mosquitto/config/passwd.conf"
-                      changed=1
+                      # On failure the broker keeps the last good passwd.conf and gets
+                      # no SIGHUP for it (acl/TLS changes below still reload).
+                      if hash_passwd; then
+                        echo "[hasher] updated /mosquitto/config/passwd.conf"
+                        changed=1
+                      fi
                     fi
                   fi
                   if [ -f /mosquitto/config-src/mosquitto.conf ]; then
@@ -211,6 +221,12 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
+      scripts:
+        type: configMap
+        name: mosquitto-scripts
+        globalMounts:
+          - path: /mosquitto/scripts
+            readOnly: true
       config-src:
         type: secret
         name: mosquitto-secret
