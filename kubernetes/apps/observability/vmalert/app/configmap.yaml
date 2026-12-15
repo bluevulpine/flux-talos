@@ -281,6 +281,58 @@ data:
                 quiet hours are possible: widen the window rather than drop the
                 rule.
 
+      # Kometa (media/plex/kometa) exits 0 whatever happens: a collection that fails
+      # validation is only a row in the end-of-run table, and the three library
+      # runs are chained with `;`, so a crash in one is masked by the next. The
+      # job therefore shows Complete and no job-failure alert can see either.
+      # Found 2026-12-14: Christmas Movies (Big List) had failed on every December
+      # run, and 28 other collections had failed at least once in the 14d retention.
+      - name: kometa
+        type: vlogs
+        interval: 15m
+        rules:
+          - alert: KometaCollectionFailed
+            # Reads the status column of the summary table, not "Error:" lines: one
+            # healthy run logs over 1,200 of those ("No Items found in Plex").
+            # Statuses are the failure values kometa.py assigns (v2.5.5). _time:26h
+            # against the daily run keeps a nightly failure firing without a gap
+            # and clears it within 26h of a good run. Collections on a weekly
+            # schedule fire for about a day each week until fixed.
+            expr: >-
+              _time:26h k_pod_name:kometa* ("Error" or "Failure" or "TMDb Not Found")
+              | extract_regexp "^[|] (?P<collection>.+?) +[|] +[0-9]+ [|] +[0-9]+ [|] +[0-9]+ [|] +[0-9:]+ [|] (?P<status>.+?) +[|]"
+              | filter status:in("Builder Validation Error", "Mapping/Conversion Error", "Overlay Error", "Service Error", "TMDb Not Found", "Kometa Failure", "Unknown Error")
+              | stats by (collection, status) count() as failures | filter failures:>0
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Kometa could not build "{{ $labels.collection }}"'
+              description: >-
+                {{ $labels.collection }}: {{ $labels.status }} in the last day's
+                Kometa run, so Plex has no collection or a stale one. The reason is
+                logged under "Validating {{ $labels.collection }} Attributes":
+                `kubectl -n media logs job/<latest kometa job>`. Definitions are in
+                kubernetes/apps/media/plex/kometa/custom/, which Kometa reads from
+                GitHub main, so a fix has to be merged before the next run sees it.
+          - alert: KometaRunIncomplete
+            # Each of the three libraries logs "Finished Libraries Run" once; all 14
+            # runs in retention logged exactly 3, about 1h45m after midnight. 30h
+            # always spans one whole run, so a crash or a missed run shows up once
+            # the previous night's lines age out, mid-morning Central. `stats
+            # count()` returns a 0 row on no match (see PlexLogShippingStale).
+            expr: >-
+              _time:30h k_pod_name:kometa* "Finished Libraries Run"
+              | stats count() as finished | filter finished:<3
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Kometa did not finish all three Plex libraries'
+              description: >-
+                Only {{ $value }} of 3 library runs (Anime, Movies, TV Shows)
+                finished in the last 30h. The job can still show Complete. Check
+                `kubectl -n media get cronjob,job,pod | grep kometa` and the log of
+                the latest pod for a traceback or an OOM kill.
+
       # Hindsight's llm_requests table was swept after 1 day, so by the time
       # HindsightConsolidationFailing (a PrometheusRule in ai/hindsight) fired, the
       # LLM error behind it was gone from /llm-requests. The worker's own log line
