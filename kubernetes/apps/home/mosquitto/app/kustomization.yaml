@@ -21,6 +21,12 @@ configMapGenerator:
   - name: mosquitto-scripts
     files:
       - ./resources/hash-passwd.sh
+    options:
+      annotations:
+        # hash-passwd.sh is shell: Flux postBuild envsubst would rewrite its ${...}
+        # expansions at build time (${HASH_LOG_TAG:-hasher} shipped as "hasher"
+        # in #2696, so init-passwd logged as [hasher]). Same as vault-sync-scripts.
+        kustomize.toolkit.fluxcd.io/substitute: disabled
 generatorOptions:
   disableNameSuffixHash: true
 

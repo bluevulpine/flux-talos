@@ -199,9 +199,11 @@ data:
               summary: 'Mosquitto rejected passwd.conf; the change was not applied'
               description: >-
                 hash_passwd refused the passwd.conf in OpenBao key `mosquitto`. The
-                broker is still serving the previous passwords, so the latest edit
-                did not take effect. If mosquitto-0 is in CrashLoopBackOff, it
-                rejected the file at startup and the broker is down. Usual cause: a
+                broker is still serving the previous passwords (after a pod restart,
+                the last good copy saved on its PVC: MOSQUITTO_PASSWD_FALLBACK in the
+                log), so the latest edit did not take effect, and a user removed in
+                that edit can still log in. If mosquitto-0 is in CrashLoopBackOff,
+                there was no saved copy and the broker is down. Usual cause: a
                 blank, whitespace-only or `#` line (those are now stripped), or a
                 line that is not `user:password`. Log: Grafana → Explore →
                 VictoriaLogs: "MOSQUITTO_PASSWD_REJECTED". Fix the key, then

@@ -35,16 +35,21 @@ spec:
             command:
               - sh
               - -c
-              # set -e: there is no previous passwd.conf to fall back on at pod
-              # start, so a secret hash_passwd rejects must fail the pod loudly
-              # (CrashLoopBackOff) rather than start a broker that refuses every
-              # client, which is what the old script did.
+              # A rejected secret starts the broker on the last good file saved on
+              # the PVC (see hash-passwd.sh). With none to fall back on, set -e
+              # fails the pod loudly (CrashLoopBackOff) rather than start a broker
+              # that refuses every client, which is what the old script did.
+              # copy_config here, not only in the hasher: the app container starts
+              # before the hasher's ensure_initial runs, and without acl.conf the
+              # broker exited 13 on every pod start (2026-11-18, 2026-12-14 pods).
               - |
                 set -eu
                 HASH_LOG_TAG=init-passwd
                 . /mosquitto/scripts/hash-passwd.sh
-                hash_passwd
-                cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf
+                if ! hash_passwd; then
+                  restore_lastgood
+                fi
+                copy_config
         containers:
           app:
             image:
@@ -84,12 +89,10 @@ spec:
                     if hash_passwd; then
                       echo "[hasher] initial: copied hashed passwd.conf to /mosquitto/config/passwd.conf"
                     fi
-                    cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf || true
-                    echo "[hasher] initial: copied mosquitto.conf"
-                    if [ -f /mosquitto/config-src/acl.conf ]; then
-                      cp /mosquitto/config-src/acl.conf /mosquitto/config/acl.conf
-                      chmod 700 /mosquitto/config/acl.conf
-                      echo "[hasher] initial: copied acl.conf"
+                    # Tolerated here as before: init-passwd already copied both, and a
+                    # failure must not kill the sidecar under set -e.
+                    if copy_config; then
+                      echo "[hasher] initial: copied mosquitto.conf and acl.conf"
                     fi
                   else
                     echo "[hasher] initial: no passwd.conf found in secret"
