@@ -9,7 +9,6 @@ templates:
     visible_shared: true
     sort_title: "!12_<<collection_name>>"
     sync_mode: sync
-    collection_order: release
     summary: A timed collection of <<holiday>> movies and other movies that may relate to the holiday. This collection will automatically disappear once the holiday period is over.
 
 collections:
@@ -25,7 +24,7 @@ collections:
     template: {name: Holiday, holiday: "St. Patrick's Day"}
     imdb_list: https://www.imdb.com/list/ls063934595
   Thanksgiving Movies:
-    schedule: range(10/01-10/14)
+    schedule: range(11/15-11/30)
     template: {name: Holiday, holiday: Thanksgiving}
     imdb_list:
       - https://www.imdb.com/list/ls000835734
