@@ -235,6 +235,9 @@ class MeshtasticConverter:
                 packet.hop_start = json_data['hop_start']
             else:
                 packet.hop_start = packet.hop_limit
+            if packet.hop_start < packet.hop_limit:
+                logger.warning(f"hop_start {packet.hop_start} < hop_limit {packet.hop_limit} would be dropped by firmware; raising it")
+                packet.hop_start = packet.hop_limit
 
 
             msg_type = json_data.get('type', '')
