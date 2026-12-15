@@ -38,7 +38,7 @@ collections:
       - https://www.imdb.com/list/ls000058693
     imdb_search:
       genre: horror
-      keyword: haunted-hous
+      keyword: haunted-house
       sort_by: popularity.asc
     tmdb_collection:
       - 91361    # Halloween Collection
