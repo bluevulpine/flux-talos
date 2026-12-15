@@ -63,5 +63,7 @@ passwd.conf: |
 endings and leading whitespace are stripped first (`mosquitto_passwd -U` rejects
 the first three). If it rejects anything else, such as a line with no `:`, the
 previous hashed file stays in place: the broker carries on with the old
-passwords, the edit does not apply, and `MosquittoPasswdRejected` fires. Before
+passwords, the edit does not apply, and `MosquittoPasswdRejected` fires. A pod
+restart while the secret is still bad starts from the last good hashed file,
+saved on the data PVC as `.passwd.lastgood`. Before
 2026-12-14 a single blank line locked out every client instead.
