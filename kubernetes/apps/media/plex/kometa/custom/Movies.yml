@@ -509,6 +509,9 @@ collections:
   LGBT:
     template: {name: Custom}
     collection: Rotten Tomatoes - Best LGBT
+    # The source collection only exists while the library has a title from it. Without this,
+    # a missing source is reported as a failure instead of being skipped.
+    ignore_blank_results: true
     tmdb_movie:
       - 79837   # End of Love
       - 365126  # Jess & James
@@ -550,6 +553,7 @@ collections:
   Pride Month:
     template: {name: Custom}
     collection: LGBT
+    ignore_blank_results: true                                          # As for LGBT above
     collection_order: random
     schedule: range(06/01-06/30)
     delete_not_scheduled: true
