@@ -316,20 +316,26 @@ data:
                 GitHub main, so a fix has to be merged before the next run sees it.
           - alert: KometaRunIncomplete
             # Each of the three libraries logs "Finished Libraries Run" once; all 14
-            # runs in retention logged exactly 3, about 1h45m after midnight. 30h
-            # always spans one whole run, so a crash or a missed run shows up once
-            # the previous night's lines age out, mid-morning Central. `stats
-            # count()` returns a 0 row on no match (see PlexLogShippingStale).
+            # runs in retention logged exactly 3, about 1h45m after midnight. 23h is
+            # deliberately under the 24h cadence: a longer window holds two nightly
+            # runs at once, and two partial runs (2 + 2) would pass as complete, so a
+            # library crashing every night would clear and re-fire daily. The cost is
+            # a healthy gap of about 1h20m between last night's lines ageing out and
+            # tonight's arriving; `for: 3h` rides over that, a slow run and a DST
+            # change. `stats count()` returns a 0 row on no match (see
+            # PlexLogShippingStale), so a missed run fires too. Known limit: a manual
+            # run logs the same line and can mask a crash for up to 23h.
             expr: >-
-              _time:30h k_pod_name:kometa* "Finished Libraries Run"
+              _time:23h k_pod_name:kometa* "Finished Libraries Run"
               | stats count() as finished | filter finished:<3
+            for: 3h
             labels:
               severity: warning
             annotations:
               summary: 'Kometa did not finish all three Plex libraries'
               description: >-
                 Only {{ $value }} of 3 library runs (Anime, Movies, TV Shows)
-                finished in the last 30h. The job can still show Complete. Check
+                finished in the last 23h. The job can still show Complete. Check
                 `kubectl -n media get cronjob,job,pod | grep kometa` and the log of
                 the latest pod for a traceback or an OOM kill.
 
