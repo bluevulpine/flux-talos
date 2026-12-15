@@ -20,8 +20,12 @@ which reproduces the old firmware JSON field for field.
 
 Upstream publishes no container image, so:
 
-- `app/meshtastic_protobuf_to_json.py` is vendored unchanged from upstream commit
-  `8b17d3605181` (2026-11-21, GPL-3.0-or-later; see the upstream LICENSE). To update,
+- `app/meshtastic_protobuf_to_json.py` is vendored from upstream commit
+  `8b17d3605181` (2026-11-21, GPL-3.0-or-later; see the upstream LICENSE) with one local
+  patch, marked `LOCAL PATCH`: downlinks get `hop_start` (from the JSON, else equal to
+  `hop_limit`). Firmware 2.8 silently drops a downlink whose `hop_start` is below its
+  `hop_limit`, and upstream never sets it; re-apply the patch on update unless upstream
+  has fixed it. To update,
   fetch the file at a newer commit, read the diff, and change the commit here.
 - `app/requirements.txt` is hash-locked for Python 3.13 on Linux:
   `uv pip compile app/requirements.in --python-version 3.13 --python-platform linux --generate-hashes`
@@ -56,3 +60,8 @@ A text sent on the `pbridge` channel should appear on `msh/US/2/json/pbridge/!16
   reschedule or node drain while the internet or PyPI is down leaves the pod in `Init`
   until it is reachable again. Running pods are unaffected. Building an image would remove
   this; not done yet because upstream ships none and the script changes rarely.
+- **Downlinks need `hopLimit`.** Send `"hopLimit": 3` (enough for gateway → two repeaters →
+  parsonage) plus a `gateway_id` that is not the gateway's own (e.g. `"!48410001"`, also
+  used as `from`). Without `hopLimit` both hop fields stay 0, and firmware 2.8 treats the
+  packet as coming from pre-2.3 firmware and drops it. With `gateway_id` equal to the
+  gateway's id, the firmware ignores it as its own message.

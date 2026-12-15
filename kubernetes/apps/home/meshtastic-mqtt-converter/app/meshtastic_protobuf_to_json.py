@@ -224,6 +224,20 @@ class MeshtasticConverter:
                 packet.hop_limit = json_data['hopLimit']
             elif 'hop_limit' in json_data:
                 packet.hop_limit = json_data['hop_limit']
+            # LOCAL PATCH (flux-talos): firmware 2.8 drops a downlink whose hop_start
+            # is below its hop_limit (classifyHopStart() -> INVALID, pre-hop drop in
+            # src/mesh/NodeDB.h), and upstream never sets hop_start, so every
+            # downlink vanished. Take it from the JSON, else treat the gateway as
+            # the originator: hop_start = hop_limit.
+            if 'hopStart' in json_data:
+                packet.hop_start = json_data['hopStart']
+            elif 'hop_start' in json_data:
+                packet.hop_start = json_data['hop_start']
+            else:
+                packet.hop_start = packet.hop_limit
+            if packet.hop_start < packet.hop_limit:
+                logger.warning(f"hop_start {packet.hop_start} < hop_limit {packet.hop_limit} would be dropped by firmware; raising it")
+                packet.hop_start = packet.hop_limit
 
 
             msg_type = json_data.get('type', '')
