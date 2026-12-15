@@ -45,6 +45,14 @@ spec:
                 . /mosquitto/scripts/hash-passwd.sh
                 hash_passwd
                 cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf
+                # mosquitto.conf names acl_file, and the app container starts before
+                # the hasher's ensure_initial copies it: without this the broker
+                # exits 13 ("Unable to open acl_file") on every pod start and comes
+                # up on the restart (seen on the 2026-11-18 and 2026-12-14 pods).
+                if [ -f /mosquitto/config-src/acl.conf ]; then
+                  cp /mosquitto/config-src/acl.conf /mosquitto/config/acl.conf
+                  chmod 700 /mosquitto/config/acl.conf
+                fi
         containers:
           app:
             image:
