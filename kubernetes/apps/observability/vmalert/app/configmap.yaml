@@ -207,7 +207,10 @@ data:
                 blank, whitespace-only or `#` line (those are now stripped), or a
                 line that is not `user:password`. Log: Grafana → Explore →
                 VictoriaLogs: "MOSQUITTO_PASSWD_REJECTED". Fix the key, then
-                force-sync the ExternalSecret.
+                force-sync the ExternalSecret. Exception: if the log says "could not
+                install the hashed file", the secret is fine and a force-sync does
+                nothing (the hasher retries only when the secret changes); restart
+                mosquitto-0 instead.
       # Plex's SQLite lock-contention warnings, as the early sign of the
       # 2026-11-02 outage: on the then-RWX (Longhorn NFS) config volume every
       # SQLite lock was a network round trip, view-state writes queued 0.6-1 s
