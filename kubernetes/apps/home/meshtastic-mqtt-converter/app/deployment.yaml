@@ -11,6 +11,10 @@ metadata:
   name: meshtastic-mqtt-converter
   labels:
     app.kubernetes.io/name: meshtastic-mqtt-converter
+  annotations:
+    # The mosquitto login arrives via envFrom, read only at container start; roll the pod
+    # when it rotates in OpenBao, or the converter keeps reconnecting with the old password.
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   strategy:
@@ -22,8 +26,6 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: meshtastic-mqtt-converter
-      annotations:
-        reloader.stakater.com/auto: "true" # pick up a rotated mosquitto password
     spec:
       automountServiceAccountToken: false
       securityContext:

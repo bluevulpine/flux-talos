@@ -43,3 +43,16 @@ kubectl -n home logs deploy/meshtastic-mqtt-converter   # "Connected to ...", tw
 
 A text sent on the `pbridge` channel should appear on `msh/US/2/json/pbridge/!163096ca` as
 `{"type":"text","payload":{"text":"..."},...}`.
+
+## Things to know
+
+- **Downlinks echo back as JSON.** The converter subscribes to `msh/US/2/e/#` and publishes
+  its own downlinks there, so every `sendtext` it sends is republished on
+  `msh/US/2/json/<channel>/<gateway_id>` as an ordinary `type: text` message carrying the
+  `from` the sender put in the command. It cannot loop (only `send*` types become downlinks),
+  but a Home Assistant automation that answers `pbridge` texts (the app-level acks) sees its
+  own replies too: filter on `from`, or on the packet `id` it sent.
+- **Starting needs PyPI.** The init container runs `pip install` on every pod start, so a
+  reschedule or node drain while the internet or PyPI is down leaves the pod in `Init`
+  until it is reachable again. Running pods are unaffected. Building an image would remove
+  this; not done yet because upstream ships none and the script changes rarely.
