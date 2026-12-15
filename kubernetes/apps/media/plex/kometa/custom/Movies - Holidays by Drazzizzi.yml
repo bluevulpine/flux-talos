@@ -7,7 +7,13 @@ templates:
     visible_library: false
     visible_home: true
     visible_shared: true
-    sort_title: "!12_<<collection_name>>"
+    # !00_ puts the seasonal collections ahead of every other group (!01_ and up).
+    sort_title: "!00_<<collection_name>>"
+    # Plex builds its Categories tiles from genres, so this gives each holiday a tile.
+    # It is re-added every night: mass_genre_update (config.yml) resets genres first, which
+    # also removes the tag once the season ends. That relies on operations running before
+    # collections, Kometa's default; a settings-level run_order could break it.
+    item_genre: <<holiday>>
     sync_mode: sync
     # These are strangers' IMDb lists and do get deleted. Without this, one dead list stops
     # the collection being created at all. Once it exists, a dead list still fails the run.
