@@ -54,7 +54,7 @@ templates:
     schedule: weekly(friday)
   IMDb Genres:
     default:
-      type: tv_series,mini_series
+      type: tv_series,tv_mini_series
       year_min: 1980
       rating_min: 7
       votes_min: 50000
@@ -75,13 +75,14 @@ templates:
     schedule: weekly(friday)
   IMDb Keywords:
     default:
-      type: tvSeries,tvMiniSeries
+      type: tv_series,tv_mini_series
       year_min: 1980
       rating_min: 7
       votes_min: 50000
       limit: 100
     imdb_search:
       type: <<type>>
+      keyword: <<keyword>>
       release.after: <<year_min>>-01-01
       rating.gte: <<rating_min>>
       votes.gte: <<votes_min>>

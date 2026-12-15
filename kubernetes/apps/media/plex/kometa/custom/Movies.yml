@@ -54,7 +54,7 @@ templates:
     schedule: weekly(friday)
   IMDb Genres:
     default:
-      type: feature
+      type: movie
       year_min: 1980
       rating_min: 7
       votes_min: 50000
@@ -82,6 +82,7 @@ templates:
       limit: 100
     imdb_search:
       type: <<type>>
+      keyword: <<keyword>>
       release.after: <<year_min>>-01-01
       rating.gte: <<rating_min>>
       votes.gte: <<votes_min>>
@@ -455,13 +456,19 @@ collections:
   Disney Parks:
     template: {name: Custom}
     imdb_list: https://www.imdb.com/list/ls560201046
-    plex_search:
-      any:
-        title:
-          - Ultimate Walt Disney World                                  # It got removed for some reason while on the IMDb list
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - Ultimate Walt Disney World                                  # It got removed for some reason while on the IMDb list
   Epidemics and Pandemics:
     template: {name: Custom}
-    imdb_list: https://www.imdb.com/list/ls505219442
+    # The IMDb list used before (ls505219442) is now private.
+    imdb_search:
+      type: movie
+      keyword.any: pandemic, epidemic
+      votes.gte: 10000
+      limit: 100
   Heists, Scams, Cons, and Robbers:
     template: {name: Custom}
     imdb_list:
@@ -528,7 +535,12 @@ collections:
     summary: Obviously, I need to update this.
   Natural Disasters:
     template: {name: Custom}
-    imdb_list: https://www.imdb.com/list/ls505219626
+    # The IMDb list used before (ls505219626) is now private.
+    imdb_search:
+      type: movie
+      keyword.any: natural-disaster
+      votes.gte: 10000
+      limit: 100
     tmdb_movie:
       - 646380  # Don't Look Up
   Parody:
@@ -560,14 +572,15 @@ collections:
   Rock Climbing:
     template: {name: Custom}
     imdb_list: https://www.imdb.com/list/ls084590179
-    plex_search:
-      any:
-        title:
-          - Dosage I                                                    # It got removed for some reason while on the IMDb list
-          - Dosage II                                                   # It got removed for some reason while on the IMDb list
-          - Dosage III                                                  # It got removed for some reason while on the IMDb list
-          - Dosage IV                                                   # It got removed for some reason while on the IMDb list
-          - Dosage V                                                    # It got removed for some reason while on the IMDb list
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - Dosage I                                                    # It got removed for some reason while on the IMDb list
+#         - Dosage II                                                   # It got removed for some reason while on the IMDb list
+#         - Dosage III                                                  # It got removed for some reason while on the IMDb list
+#         - Dosage IV                                                   # It got removed for some reason while on the IMDb list
+#         - Dosage V                                                    # It got removed for some reason while on the IMDb list
   Space Masterpieces:
     template: {name: Custom}
     imdb_list: https://www.imdb.com/list/ls084547446
@@ -578,10 +591,11 @@ collections:
     template: {name: Custom}
     imdb_list: https://www.imdb.com/list/ls088617302
 #   imdb_list: https://www.imdb.com/list/ls041728102                    # List by sandrikoti. I would rather use my list above
-    plex_search:
-      any:
-        title:
-          - "Dave Chappelle: Sticks & Stones: Epilogue: The Punchline"
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - "Dave Chappelle: Sticks & Stones: Epilogue: The Punchline"
   Time Travel:
     template: {name: Custom}
     imdb_list: https://www.imdb.com/list/ls068617191                    # List by rlhron
@@ -614,25 +628,28 @@ collections:
   Star Trek:
     template: {name: Regular}
     imdb_list: https://www.imdb.com/list/ls084767125
-    plex_search:
-      any:
-        title:
-          - "Star Trek: Legacy"                                         # Fan edit
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - "Star Trek: Legacy"                                         # Fan edit
   Star Wars:
     template: {name: Regular}
     imdb_list: https://www.imdb.com/list/ls084761910
-    plex_search:
-      any:
-        title:
-          - "Star Wars: The Mandalorian Part I"
-          - "Star Wars: The Mandalorian Part II"
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - "Star Wars: The Mandalorian Part I"
+#         - "Star Wars: The Mandalorian Part II"
   X-Men:
     template: {name: Regular}
     imdb_list: https://www.imdb.com/list/ls560205320
-    plex_search:
-      all:
-        title: "X-Men: Days of Future Past"
-        edition: Rogue
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     all:
+#       title: "X-Men: Days of Future Past"
+#       edition: Rogue
 
 ############################
 #          GENRES          #
@@ -675,7 +692,8 @@ collections:
   Documentary:
     template: {name: IMDb Genres, genre: documentary}
     imdb_search:
-      genres: documentary
+      type: movie
+      genre: documentary
       release.after: 1990-01-01
       rating.gte: 7
       votes.gte: 50000
@@ -787,17 +805,19 @@ collections:
   Marvel:
     template: {name: Studios}
     imdb_list: https://www.imdb.com/list/ls084048577
-    plex_search:
-      any:
-        title:
-          - "Marvel's Infinity Saga: The Sacred Timeline"               # Fan edit
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - "Marvel's Infinity Saga: The Sacred Timeline"               # Fan edit
   Marvel Cinematic Universe:
     template: {name: Studios}
     imdb_list: https://www.imdb.com/list/ls084049253
-    plex_search:
-      any:
-        title:
-          - "Marvel's Infinity Saga: The Sacred Timeline"               # Fan edit
+    # Not in the library; an empty plex_search fails the whole collection. Uncomment once added.
+#   plex_search:
+#     any:
+#       title:
+#         - "Marvel's Infinity Saga: The Sacred Timeline"               # Fan edit
   Marvel Cinematic Universe (Chronological):
     template: {name: Studios}
     imdb_list: https://www.imdb.com/list/ls058123986/ # MCU timeline, in-universe order; its TV entries don't match a movie library
