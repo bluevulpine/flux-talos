@@ -27,3 +27,4 @@ resources:
   - ./yardstick/ks.yaml
   - ./vinyl-bridge/ks.yaml
   - ./meteo-devnonce-flush/ks.yaml
+  - ./meshtastic-mqtt-converter/ks.yaml

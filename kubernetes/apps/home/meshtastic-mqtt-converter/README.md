@@ -1,0 +1,45 @@
+# meshtastic-mqtt-converter
+
+Turns the Meshtastic gateway's protobuf MQTT uplinks into JSON for Home Assistant, and JSON
+commands back into downlinks. Part of the parsonage monitoring chain: Zigbee sensors at the
+St. John's parsonage → bridge → Meshtastic radio → solar repeaters → the "MQTT Gateway" node
+on the home LAN → mosquitto → this converter → Home Assistant.
+
+## Why it exists
+
+Meshtastic firmware 2.8.0 removed JSON output over MQTT (`mqtt.json_enabled` is ignored).
+The project's replacement is [meshtastic/mqtt-converter](https://github.com/meshtastic/mqtt-converter),
+which reproduces the old firmware JSON field for field.
+
+| Direction | Reads | Writes |
+|---|---|---|
+| Uplink | `msh/US/2/e/<channel>/<gateway>` (protobuf) | `msh/US/2/json/<channel>/<gateway>` |
+| Downlink | `msh/US/2/json/...` with `type` starting `send` | `msh/US/2/e/<channel>/<gateway_id from the JSON>` |
+
+## Source and updates
+
+Upstream publishes no container image, so:
+
+- `app/meshtastic_protobuf_to_json.py` is vendored unchanged from upstream commit
+  `8b17d3605181` (2026-11-21, GPL-3.0-or-later; see the upstream LICENSE). To update,
+  fetch the file at a newer commit, read the diff, and change the commit here.
+- `app/requirements.txt` is hash-locked for Python 3.13 on Linux:
+  `uv pip compile app/requirements.in --python-version 3.13 --python-platform linux --generate-hashes`
+  with `paho-mqtt>=2.0.0`, `meshtastic>=2.7.3`, `cryptography>=41.0.0` (upstream's list).
+  The init container installs it with `--require-hashes --only-binary=:all:`, so a
+  tampered or source-only package fails the pod instead of building.
+
+## Secrets
+
+OpenBao `secret/meshtastic`: `Meshtastic__Mqtt__ConverterUser` and
+`Meshtastic__Mqtt__ConverterPassword`, a mosquitto user with `topic readwrite msh/US/2/#`.
+The gateway radio's own login is `Meshtastic__Mqtt__Gateway*` in the same item.
+
+## Checking it
+
+```sh
+kubectl -n home logs deploy/meshtastic-mqtt-converter   # "Connected to ...", two "Subscribing" lines
+```
+
+A text sent on the `pbridge` channel should appear on `msh/US/2/json/pbridge/!163096ca` as
+`{"type":"text","payload":{"text":"..."},...}`.

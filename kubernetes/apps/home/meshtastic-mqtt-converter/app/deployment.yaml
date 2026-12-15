@@ -1,0 +1,108 @@
+---
+# meshtastic-mqtt-converter: Meshtastic firmware 2.8 dropped JSON over MQTT, so the gateway
+# radio ("MQTT Gateway" !163096ca, RAK4631 + RAK13800 on the IoT VLAN) uplinks raw protobuf
+# ServiceEnvelopes to msh/US/2/e/<channel>/<gateway>. This runs meshtastic/mqtt-converter,
+# the project's off-device replacement, which republishes them as the old firmware JSON on
+# msh/US/2/json/<channel>/<gateway> for Home Assistant, and turns JSON "send*" commands
+# back into protobuf downlinks. Source vendored in this directory; see README.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meshtastic-mqtt-converter
+  labels:
+    app.kubernetes.io/name: meshtastic-mqtt-converter
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # two converters would publish every JSON message twice
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: meshtastic-mqtt-converter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: meshtastic-mqtt-converter
+      annotations:
+        reloader.stakater.com/auto: "true" # pick up a rotated mosquitto password
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      # Upstream publishes no image, so the dependencies are installed at start from the
+      # hash-locked requirements.txt (uv pip compile --generate-hashes). --only-binary
+      # because the slim image has no compiler; every pin has manylinux wheels for both
+      # amd64 and arm64. Needs PyPI reachable when the pod starts.
+      initContainers:
+        - name: deps
+          image: docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+          command:
+            - pip
+            - install
+            - --no-cache-dir
+            - --disable-pip-version-check
+            - --require-hashes
+            - "--only-binary=:all:" # quoted: a trailing colon would make it a YAML map key
+            - --target=/deps
+            - --requirement=/app/requirements.txt
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+            - {name: deps, mountPath: /deps}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: converter
+          image: docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+          # Not -I: isolated mode ignores PYTHONPATH, which is how /deps is found.
+          command:
+            - "python3"
+            - "-u"
+            - "/app/meshtastic_protobuf_to_json.py"
+          args:
+            - --broker=mosquitto.home.svc.cluster.local
+            - --port=1883
+            - --region=US
+            - --root-topic=msh
+            - --username=$(MQTT_USERNAME)
+            # The script takes the password only as an argument; it is visible to
+            # anything that can read this pod's process list, i.e. the pod itself.
+            - --password=$(MQTT_PASSWORD)
+            # No --psk: the gateway uplinks with mqtt.encryption_enabled false, so the
+            # packets arrive decoded. Set one only if that changes (one PSK per converter).
+          env:
+            - {name: PYTHONPATH, value: /deps}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - {name: HOME, value: /tmp}
+          envFrom:
+            - secretRef:
+                name: meshtastic-mqtt-converter-secret
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+            - {name: deps, mountPath: /deps, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: app
+          configMap:
+            name: meshtastic-mqtt-converter-app
+        - name: deps
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

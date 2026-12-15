@@ -1,0 +1,14 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - externalsecret.yaml
+  - deployment.yaml
+# The vendored script and the hash-locked requirements ride in one ConfigMap. The hash
+# suffix is kept (default) so the Deployment rolls whenever either file changes.
+configMapGenerator:
+  - name: meshtastic-mqtt-converter-app
+    files:
+      - meshtastic_protobuf_to_json.py
+      - requirements.txt
