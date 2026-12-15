@@ -67,7 +67,13 @@ hash_passwd() {
   # one. That is safe only while every container runs as the same uid (1000, the
   # pod securityContext): give init-passwd or the hasher another runAsUser and
   # the broker can no longer read this mode-600 file.
-  mv "$new" /mosquitto/config/passwd.conf
+  # Checked explicitly: both callers use `if`, which turns set -e off in here, so
+  # a failed mv would otherwise go on to log APPLIED.
+  if ! mv "$new" /mosquitto/config/passwd.conf; then
+    echo "$tag MOSQUITTO_PASSWD_REJECTED: could not install the hashed file; keeping the previous passwd.conf"
+    rm -f "$new"
+    return 1
+  fi
   echo "$tag MOSQUITTO_PASSWD_APPLIED: $(wc -l < /mosquitto/config/passwd.conf) users hashed"
   # A failed save costs the fallback, not this update, so it only warns. Same
   # temp-then-rename as above: a crash mid-copy must not leave a torn last-good.
@@ -94,11 +100,15 @@ restore_lastgood() {
 }
 
 # mosquitto.conf, and acl.conf when the secret has one. mosquitto.conf names
-# acl_file, so the broker exits 13 if acl.conf is missing when it starts.
+# acl_file, so the broker exits 13 if acl.conf is missing when it starts. Each
+# step returns 1 itself, because the hasher calls this where set -e is off.
 copy_config() {
-  cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf
+  tag="[${HASH_LOG_TAG:-hasher}]"
+  cp /mosquitto/config-src/mosquitto.conf /mosquitto/config/mosquitto.conf || return 1
+  echo "$tag copied mosquitto.conf"
   if [ -f /mosquitto/config-src/acl.conf ]; then
-    cp /mosquitto/config-src/acl.conf /mosquitto/config/acl.conf
-    chmod 700 /mosquitto/config/acl.conf
+    cp /mosquitto/config-src/acl.conf /mosquitto/config/acl.conf || return 1
+    chmod 700 /mosquitto/config/acl.conf || return 1
+    echo "$tag copied acl.conf"
   fi
 }

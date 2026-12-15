@@ -84,16 +84,15 @@ spec:
                 ensure_initial() {
                   if [ -f /mosquitto/config-src/passwd.conf ]; then
                     echo "[hasher] initial: hashing passwd.conf"
-                    # init-passwd already hashed this secret; a failure here means
-                    # it changed in between, and the init container's file stays.
+                    # init-passwd already ran on this secret. A failure here means it
+                    # was bad then too (init started from .passwd.lastgood) or went
+                    # bad in between; either way the file init left in place stays.
                     if hash_passwd; then
                       echo "[hasher] initial: copied hashed passwd.conf to /mosquitto/config/passwd.conf"
                     fi
                     # Tolerated here as before: init-passwd already copied both, and a
                     # failure must not kill the sidecar under set -e.
-                    if copy_config; then
-                      echo "[hasher] initial: copied mosquitto.conf and acl.conf"
-                    fi
+                    copy_config || echo "[hasher] WARNING: initial config copy failed; keeping init-passwd's files"
                   else
                     echo "[hasher] initial: no passwd.conf found in secret"
                   fi
