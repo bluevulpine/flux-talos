@@ -39,6 +39,26 @@ OpenBao `secret/meshtastic`: `Meshtastic__Mqtt__ConverterUser` and
 `Meshtastic__Mqtt__ConverterPassword`, a mosquitto user with `topic readwrite msh/US/2/#`.
 The gateway radio's own login is `Meshtastic__Mqtt__Gateway*` in the same item.
 
+`Meshtastic__Mqtt__Church*` is the login for a second gateway planned at St. John's church
+(see below). The broker side of every login here, `passwd.conf` and `acl.conf`, is in
+OpenBao `secret/mosquitto`. Keep radio passwords to 31 characters: the firmware's field is
+32 bytes including the terminator.
+
+## The church gateway (planned, 2026-12)
+
+The church has internet and is in easy radio range, so an ESP32 node there can skip the long
+radio hop to the home gateway, which stays as the backup path.
+
+| Setting | Value | Why |
+|---|---|---|
+| Server / TLS | the broker's public name, TLS on (8883) | The login crosses the internet. The RAK Ethernet gateway has no TLS; ESP32 does, but firmware 2.8.3 does not verify the certificate (`setInsecure()`) |
+| Encryption enabled | **off** | The converter has no PSK: encrypted uplinks would be dropped, and a radio with this on ignores the converter's decoded downlinks, i.e. the alarm acks |
+| Uplink and downlink | on for `pbridge` only | Its login is limited to `msh/US/2/e/pbridge/#` |
+
+Two gateways mean the same transmission can arrive twice, on
+`msh/US/2/json/pbridge/<gateway>`. Both copies carry the radio's packet `id`; consumers
+must drop repeats by it, or a late copy of an old alarm looks like a new one.
+
 ## Checking it
 
 ```sh
