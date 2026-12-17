@@ -17,9 +17,8 @@ spec:
             summary: >-
               Chargepoint collector has no ready replicas — vehicle/charger
               telemetry is stale. Check `kubectl logs -n home
-              deploy/chargepoint-collector`. If the session token expired or
-              auth is failing, re-authenticate per the app's setup docs; the
-              collector persists tokens to OpenBao at secret/chargepoint/tokens/*.
+              deploy/chargepoint-collector`. This is not a login problem: a
+              failed ChargePoint login leaves the pod running.
           expr: |
             kube_deployment_status_replicas_ready{namespace="home", deployment="chargepoint-collector"} == 0
           for: 15m
@@ -47,38 +46,35 @@ spec:
 
         # Per-account staleness, keyed on the app's own last-success gauge
         # (scraped via the PodMonitor). Fires per account after 3h without a
-        # successful poll — covers a Ready-but-wedged pod, a dead session
-        # token, and cold start that never succeeds (gauge stays 0). The
-        # ChargePoint session token is the most likely cause; see the runbook.
+        # successful poll — covers a Ready-but-wedged pod, a dead sign-in,
+        # and cold start that never succeeds (gauge stays 0). The ChargePoint
+        # sign-in is the most likely cause.
         - alert: ChargepointCollectorAccountStale
           annotations:
             summary: >-
               Chargepoint collector account {{ $labels.account }} has had no
               successful poll for 3h — charger telemetry is stale. Most likely
-              the session token died: follow
-              chargepoint-collector/docs/runbooks/session-token-refresh.md.
-              Otherwise check `kubectl logs -n home deploy/chargepoint-collector`.
+              its ChargePoint sign-in died: sign in again at
+              https://ops.derekjacobs.dev/#chargepoint. Otherwise check
+              `kubectl logs -n home deploy/chargepoint-collector`.
           expr: |
             time() - max by (account) (chargepoint_account_last_success_timestamp_seconds{namespace="home"}) > 10800
           for: 15m
           labels:
             severity: critical
 
-        # DataDome blocked a password login (observed on the FIRST-ever
-        # programmatic login attempt — treat password auth as mostly
-        # unavailable). The collector deliberately stops retrying passwords
-        # until the stored token changes, so this stays firing until a human
-        # captures a fresh coulomb_sess in a browser and writes it to OpenBao.
-        # The collector then recovers on its own within ~15 minutes — no
-        # restart needed. Steps: runbook above.
+        # The renewable web sign-in died, and the fallback password login was
+        # blocked by DataDome (it always has been, so treat this as "a human must
+        # sign in"). Stays firing until someone does; the collector then recovers
+        # on its own within ~15 minutes, no restart needed. Without the console:
+        # chargepoint-collector/docs/runbooks/session-token-refresh.md.
         - alert: ChargepointPasswordLoginBlocked
           annotations:
             summary: >-
-              ChargePoint account {{ $labels.account }} needs a fresh session
-              token (DataDome blocked password login). Capture coulomb_sess
-              from a browser and `bao kv put` it per
-              chargepoint-collector/docs/runbooks/session-token-refresh.md;
-              the collector picks it up automatically.
+              ChargePoint account {{ $labels.account }} needs you to sign in
+              again: https://ops.derekjacobs.dev/#chargepoint (ChargePoint
+              emails a code). The collector picks it up automatically within
+              about 15 minutes.
           expr: |
             max by (account) (chargepoint_account_password_login_blocked{namespace="home"}) == 1
           for: 5m
@@ -105,8 +101,8 @@ spec:
               is still polling "successfully", so no sessions are being
               recorded. Most likely the charger was moved to another
               ChargePoint account: switch that account's credentials in
-              OpenBao (item chargepoint-collector) and re-seed its session
-              token, then restart the collector. Home sessions missed meanwhile
+              OpenBao (item chargepoint-collector), restart the collector and
+              sign the account in again from the ops console. Home sessions missed meanwhile
               can be back-filled from Kia telemetry.
           expr: |
             max by (account) (chargepoint_account_chargers{namespace="home"}) == 0

@@ -1,6 +1,8 @@
+---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1.json
-# The writer's bearer, kept out of chargepoint-collector-secret so the poller (which holds
-# both accounts' passwords) never receives it. OpenBao item "chargepoint-collector", field
+# The writer's bearer and the two account addresses ChargePoint emails sign-in codes to (never the
+# passwords). Kept out of chargepoint-collector-secret so the poller, which does hold the
+# passwords, never receives the bearer. OpenBao item "chargepoint-collector", field
 # ChargePointCollector__TokenWriterBearer; the ops console reads the same field.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -16,13 +18,16 @@ spec:
       engineVersion: v2
       data:
         TOKEN_WRITER_BEARER: "{{ .ChargePointCollector__TokenWriterBearer }}"
+        CP_PRIMARY_USERNAME: "{{ .ChargePointCollector__PrimaryUsername }}"
+        CP_GUEST_USERNAME: "{{ .ChargePointCollector__GuestUsername }}"
   dataFrom:
     - extract:
         key: chargepoint-collector
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/serviceaccount_v1.json
 # Its own ServiceAccount, bound to its own OpenBao role (chargepoint-token-writer): create/update on
-# secret/data/chargepoint/tokens/* and nothing else. The poller's role also reads those paths, so
+# secret/data/chargepoint/tokens/{primary,guest}{,-web}, named one by one in its policy, and nothing
+# else. The poller's role also reads those paths, so
 # sharing it would hand a network-reachable server read access to live session tokens.
 apiVersion: v1
 kind: ServiceAccount
@@ -31,9 +36,9 @@ metadata:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/apps/deployment_v1.json
 # Internal HTTP server for the ops console's ChargePoint card: python -m
-# chargepoint_collector.token_writer. Stores a browser-captured coulomb_sess where the poller
-# looks for it; the poller picks it up on its next relogin attempt, no restart. No state, so a
-# restart loses nothing.
+# chargepoint_collector.token_writer. Signs an account in with the code ChargePoint emails and
+# stores the session where the poller looks for it; the poller picks it up without a restart. A
+# sign-in waiting for its code is held in memory, so a restart here only means a new code.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -88,6 +93,17 @@ spec:
                 secretKeyRef:
                   name: chargepoint-token-writer-bearer
                   key: TOKEN_WRITER_BEARER
+            # Without its address an account's sign-in is simply not offered.
+            - name: CP_PRIMARY_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: chargepoint-token-writer-bearer
+                  key: CP_PRIMARY_USERNAME
+            - name: CP_GUEST_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: chargepoint-token-writer-bearer
+                  key: CP_GUEST_USERNAME
           startupProbe:
             httpGet:
               path: /healthz
