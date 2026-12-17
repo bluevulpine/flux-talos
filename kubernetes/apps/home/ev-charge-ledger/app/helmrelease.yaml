@@ -1,4 +1,3 @@
----
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -26,7 +25,7 @@ spec:
             # the image's WORKDIR. At head it is a no-op.
             image:
               repository: gitea.derekjacobs.dev/bvn-homelab/ev-charge-ledger
-              tag: 38-af3c4161 # {"$imagepolicy": "flux-system:ev-charge-ledger:tag"}
+              tag: 42-a8ef9a2c # {"$imagepolicy": "flux-system:ev-charge-ledger:tag"}
             command:
               - alembic
               - upgrade
@@ -56,7 +55,7 @@ spec:
             # carries its own marker, and the automation rewrites both.
             image:
               repository: gitea.derekjacobs.dev/bvn-homelab/ev-charge-ledger
-              tag: 38-af3c4161 # {"$imagepolicy": "flux-system:ev-charge-ledger:tag"}
+              tag: 42-a8ef9a2c # {"$imagepolicy": "flux-system:ev-charge-ledger:tag"}
             env: *env
             # The Kia read-only token and tag, for the DC-session prompt on
             # /metrics (ev-charge-ledger docs/superpowers/specs/2026-10-22-dc-prompt.md).
@@ -153,7 +152,7 @@ spec:
           app:
             image:
               repository: gitea.derekjacobs.dev/bvn-homelab/ev-charge-ledger
-              tag: 38-af3c4161 # {"$imagepolicy": "flux-system:ev-charge-ledger:tag"}
+              tag: 42-a8ef9a2c # {"$imagepolicy": "flux-system:ev-charge-ledger:tag"}
             command:
               - ev-charge-ledger
               - sync
