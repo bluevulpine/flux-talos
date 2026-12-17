@@ -35,7 +35,7 @@ spec:
           # Full ref auto-updated by Flux image automation (ImagePolicy flux-system:chargepoint-collector).
           # NOTE: no ":tag" suffix on the marker — this is a combined image:repo:tag scalar,
           # so Flux must write the whole ref. ":tag" would overwrite the scalar with the bare tag.
-          image: gitea.derekjacobs.dev/bvn-homelab/chargepoint-collector:23-6d679a54 # {"$imagepolicy": "flux-system:chargepoint-collector"}
+          image: gitea.derekjacobs.dev/bvn-homelab/chargepoint-collector:24-6dc4bd0c # {"$imagepolicy": "flux-system:chargepoint-collector"}
           imagePullPolicy: Always
           ports:
             - name: healthz
