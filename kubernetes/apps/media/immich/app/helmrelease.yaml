@@ -23,6 +23,37 @@ spec:
             envFrom:
               - secretRef:
                   name: immich-secret
+          # Immich runs `ALTER EXTENSION vector UPDATE` itself at startup whenever the
+          # Postgres image ships a newer pgvector than the database has, and exits with
+          # "must be owner of extension vector" because its role cannot (2026-10-20 and
+          # 2026-12-18 outages). Granting the role access does not help: pgvector is not a
+          # trusted extension here, so only a superuser may update it. Doing it first, with
+          # the superuser login 01-init-db already uses, leaves Immich nothing to alter.
+          # Not /initdb/immich.sql: postgres-init runs that only when it creates the database.
+          02-update-vector: &updateVector
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: rolling
+            command:
+              - psql
+              - --set=ON_ERROR_STOP=1
+              - --command=CREATE EXTENSION IF NOT EXISTS vector
+              - --command=ALTER EXTENSION vector UPDATE
+            env:
+              PGHOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: immich-secret
+                    key: INIT_POSTGRES_HOST
+              PGUSER: postgres
+              PGPASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: immich-secret
+                    key: INIT_POSTGRES_SUPER_PASS
+              PGDATABASE: immich
+              # Fail and retry instead of hanging the pod if something holds a lock.
+              PGOPTIONS: -c lock_timeout=60s
         containers:
           app:
             image:
@@ -103,6 +134,9 @@ spec:
         type: deployment
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          # This pod starts alongside the API pod, so it needs the update as well.
+          02-update-vector: *updateVector
         containers:
           app:
             image:
