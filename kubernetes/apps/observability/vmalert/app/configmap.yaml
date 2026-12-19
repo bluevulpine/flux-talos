@@ -70,8 +70,10 @@ data:
             # by themselves. Mirror intervals vary, but a failed mirror appears to be
             # retried on the ~10 min cron tick whatever its interval (home-iot failed
             # at 20:07Z and fetched at 20:17Z), so a real break still reaches two
-            # failures well inside the hour. The alert auto-resolves within ~1h of a
-            # fix rather than dragging on for a full day.
+            # failures well inside the hour. If [cron.update_mirrors] SCHEDULE is ever
+            # set above ~30 min, widen _time to match, or a broken mirror can no longer
+            # reach two failures and this goes silent. The alert auto-resolves within
+            # ~1h of a fix rather than dragging on for a full day.
             # `extract` pulls the repo slug out of the log line so `stats by (repo)`
             # yields one alert per failing repo (label `repo`) — naming exactly
             # which mirror is broken instead of a single aggregate count.
