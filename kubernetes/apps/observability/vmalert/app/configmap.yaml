@@ -64,11 +64,14 @@ data:
         interval: 15m
         rules:
           - alert: GiteaMirrorSyncFailing
-            # _time:1h = a rolling 1h window. Mirrors sync roughly every ~10 min, so
-            # 1h spans ~6 attempts: sticky enough not to flap between syncs, but the
-            # alert auto-resolves within ~1h of a fix (once the last failure ages out
-            # of the window) rather than dragging on for a full day. If you ever set
-            # mirrors to a much longer interval, widen this to stay above it.
+            # _time:1h = a rolling 1h window, and failures:>1 = at least two in it.
+            # One failed sync is not a broken mirror: on 2026-12-18 four syncs across
+            # three repos failed once each on a timeout or a proxy 502 and recovered
+            # by themselves. Mirror intervals vary, but a failed mirror appears to be
+            # retried on the ~10 min cron tick whatever its interval (home-iot failed
+            # at 20:07Z and fetched at 20:17Z), so a real break still reaches two
+            # failures well inside the hour. The alert auto-resolves within ~1h of a
+            # fix rather than dragging on for a full day.
             # `extract` pulls the repo slug out of the log line so `stats by (repo)`
             # yields one alert per failing repo (label `repo`) — naming exactly
             # which mirror is broken instead of a single aggregate count.
@@ -83,7 +86,7 @@ data:
             expr: >-
               _time:1h app:gitea "[E]" "SyncMirrors"
               | extract "Repository <repo_id>:<repo>>]"
-              | stats by (repo) count() as failures | filter failures:>0
+              | stats by (repo) count() as failures | filter failures:>1
             labels:
               severity: warning
             annotations:
@@ -97,14 +100,19 @@ data:
               # previously said "most often an expired credential", which sent the
               # 2026-08-09 investigation toward rolling a perfectly good PAT.
               description: >-
-                {{ $labels.repo }} — {{ $value }} mirror sync failure(s) in the last
-                hour. This mirror can't pull from upstream. Check in this order:
+                {{ $labels.repo }} — {{ $value }} mirror sync failures in the last
+                hour, so this is not a one-off. Read the lines after the "[E]" entry
+                for the reason, then check in this order:
                 (1) DNS — if the log says "Could not resolve host" or "remote URL is
                 not allowed", it is resolution, not auth; confirm with
                 `kubectl exec -n develop deploy/gitea -c gitea -- getent ahostsv4 github.com`
                 and check CoreDNS before touching any credential.
-                (2) Credential — only if DNS resolves: Gitea → this repo → Settings →
-                Mirror Settings → update the upstream credential. Logs: Grafana →
+                (2) Timeout or proxy — "context deadline exceeded" or "CONNECT tunnel
+                failed" is the network path, not auth; check GitHub's status and
+                whether Gitea was just upgraded.
+                (3) Credential — only if the log shows an authentication error: Gitea →
+                this repo → Settings → Mirror Settings → update the upstream
+                credential. Logs: Grafana →
                 Explore → VictoriaLogs: app:gitea "[E]" "SyncMirrors"
       # A telemetry field that stops being reported, while the collector keeps
       # succeeding. KiaCollectorJobFailed, KiaCollectorImagePullFailing and
