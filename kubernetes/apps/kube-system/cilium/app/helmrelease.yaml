@@ -70,6 +70,19 @@ spec:
           - http
         serviceMonitor:
           enabled: true
+          # One series per port number per node, never expired until the agent
+          # restarts: 116k of hubble-metrics' 118k series and half of all
+          # ingested samples on 2026-12-17, 40 days after the last roll. That
+          # growth filled the Thanos compactor's volume and halted it. Dropped
+          # at scrape because removing port-distribution from the list above
+          # changes the agent config; remove it there at the next Cilium roll,
+          # and this rule with it. The Hubble dashboard's two port panels go
+          # empty.
+          metricRelabelings:
+            - sourceLabels:
+                - __name__
+              regex: hubble_port_distribution_total
+              action: drop
         dashboards:
           enabled: true
           annotations:
