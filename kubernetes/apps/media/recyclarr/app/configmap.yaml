@@ -55,3 +55,13 @@ data:
             reset_unmatched_scores:
               enabled: true
 
+        # Nearly every movie uses Radarr's built-in "Any" profile (Jellyseerr's
+        # default), which the guide profiles above never touch. Unscored there,
+        # LQ matches passed the minimum score of 0 and cams were grabbed.
+        custom_formats:
+          - trash_ids:
+              - 90a6f9a284dff5103f6346090e6280c8  # LQ
+              - e204b80c87be9497a8a6eaff48f72905  # LQ (Release Title)
+            assign_scores_to:
+              - name: Any
+
