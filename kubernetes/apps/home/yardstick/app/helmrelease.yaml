@@ -25,7 +25,7 @@ spec:
             # them out here.
             image:
               repository: gitea.derekjacobs.dev/bvn-homelab/yardstick
-              tag: 84-b19b4fb8 # {"$imagepolicy": "flux-system:yardstick:tag"}
+              tag: 87-b279b488 # {"$imagepolicy": "flux-system:yardstick:tag"}
             args:
               - serve
               - --port
