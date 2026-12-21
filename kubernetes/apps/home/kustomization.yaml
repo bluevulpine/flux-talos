@@ -28,3 +28,4 @@ resources:
   - ./vinyl-bridge/ks.yaml
   - ./meteo-devnonce-flush/ks.yaml
   - ./meshtastic-mqtt-converter/ks.yaml
+  - ./meshmonitor/ks.yaml
