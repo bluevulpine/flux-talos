@@ -63,9 +63,10 @@ of an old alarm looks like a new one.
 Each gateway also downlinks what the other uplinked, so traffic heard at one end is
 retransmitted at the other; radios drop packets whose (`from`, `id`) they have already seen.
 That includes the converter's own downlinks, which both gateways transmit: give every
-`send*` command a random non-zero `id` (the converter defaults it to 0, which radios may not
-de-duplicate). With
-encryption off, `bluevulpine` positions (precise on that channel) sit on the broker and on
+`send*` command a random non-zero `id` and an explicit `from` (the converter defaults both
+to 0, which radios may not de-duplicate). Home Assistant's parsonage acks set both.
+
+With encryption off, `bluevulpine` positions (precise on that channel) sit on the broker and on
 `msh/US/2/json/bluevulpine/` in plain text, readable by the logins with `msh/US/2/#` or wider.
 
 ## Checking it
