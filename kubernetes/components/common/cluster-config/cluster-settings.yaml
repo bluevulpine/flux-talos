@@ -51,3 +51,6 @@ data:
   # Wyoming bridge to the Spark's speech models (10300), reached only by Home
   # Assistant on the Pi. See apps/ai/wyoming-openai.
   SVC_WYOMING_ADDR: 172.16.8.20
+  # MeshMonitor's Meshtastic Virtual Node (TCP 4404): phone apps and scripts share
+  # the MQTT Gateway radio through it. See apps/home/meshmonitor.
+  SVC_MESHMONITOR_ADDR: 172.16.8.21

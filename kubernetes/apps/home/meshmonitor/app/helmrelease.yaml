@@ -1,0 +1,152 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app meshmonitor
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: meshmonitor
+  interval: 1h
+  values:
+    controllers:
+      meshmonitor:
+        type: deployment
+        annotations:
+          reloader.stakater.com/auto: "true"
+        replicas: 1
+        # SQLite on a ReadWriteOnce volume, and the radio's TCP API takes one
+        # client: a second pod could neither share the database nor the radio.
+        strategy: Recreate
+        containers:
+          app:
+            # yeraze/meshmonitor: Meshtastic dashboard that holds the MQTT Gateway
+            # radio's single TCP API slot and re-serves it to apps and scripts as a
+            # Virtual Node (port 4404).
+            image:
+              repository: ghcr.io/yeraze/meshmonitor
+              tag: 4.18.3@sha256:cbd3c19557934838520210b1f363188c0da4e0afbb56637729847928a6aa075e
+            env:
+              TZ: "${TIMEZONE}"
+              # First boot only: these seed the "Default" source and its Virtual
+              # Node in the database. Later changes are made in the UI (Dashboard ->
+              # Edit Source) and editing them here does nothing.
+              MESHTASTIC_NODE_IP: 192.168.50.136 # MQTT Gateway (RAK4631 + RAK13800), IoT VLAN
+              MESHTASTIC_TCP_PORT: "4403"
+              ENABLE_VIRTUAL_NODE: "true"
+              VIRTUAL_NODE_PORT: &vnode 4404
+              # Behind Envoy on the internal gateway (HTTPS).
+              TRUST_PROXY: "1"
+              COOKIE_SECURE: "true"
+              ALLOWED_ORIGINS: https://meshmonitor.${SECRET_DOMAIN}
+              # Anonymous read access is on by default; the map shows precise
+              # positions from the private channels.
+              DISABLE_ANONYMOUS: "true"
+            envFrom:
+              - secretRef:
+                  name: meshmonitor-secret
+            probes:
+              # /api/health answers without a session (src/server/routes/healthRoutes.ts).
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: &port 3001
+                  initialDelaySeconds: 0
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  initialDelaySeconds: 10
+                  periodSeconds: 5
+                  timeoutSeconds: 5
+                  failureThreshold: 60
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      # Started as non-root, docker-entrypoint.sh skips its root-only steps (PUID
+      # remap, serial groups, /data chown) and runs supervisord as this user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+      vnode:
+        controller: *app
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: "${SVC_MESHMONITOR_ADDR}"
+        # The Virtual Node has no client authentication: anything that reaches it
+        # can transmit on every channel the radio has, including fake alarm acks on
+        # pbridge. So only the VLAN 30 clients (Macs, phones, sindri) and the
+        # tailnet. Tailnet clients arrive through the ts-exit-node Connector, which
+        # advertises 172.16.8.0/24 and SNATs; 100.64.0.0/10 covers them only if the
+        # tailnet address survives, see README.
+        loadBalancerSourceRanges:
+          - 192.168.30.0/24
+          - 100.64.0.0/10
+        ports:
+          meshtastic:
+            port: *vnode
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |
+            group: home
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: "MeshMonitor"
+          gethomepage.dev/group: "Home"
+          gethomepage.dev/icon: "mdi-radio-tower"
+          gethomepage.dev/description: "Meshtastic mesh dashboard"
+        parentRefs:
+          - name: internal
+            namespace: network
+            sectionName: https
+        hostnames:
+          - meshmonitor.${SECRET_DOMAIN}
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /data
+      # supervisord's pidfile and the server's temp files.
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      # `npm start` writes its debug logs under ~/.npm.
+      npm:
+        type: emptyDir
+        globalMounts:
+          - path: /home/node/.npm

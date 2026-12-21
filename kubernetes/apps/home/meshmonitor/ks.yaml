@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app meshmonitor
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: longhorn
+      namespace: longhorn-system
+    - name: external-secrets-openbao-store
+      namespace: external-secrets
+    # components/kopiur's SnapshotPolicies are rejected by the fail-closed
+    # webhook until the ClusterRepositories exist.
+    - name: kopiur-repositories
+      namespace: kopiur-system
+  interval: 1h
+  path: ./kubernetes/apps/home/meshmonitor/app
+  prune: true
+  retryInterval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+    namespace: flux-system
+  targetNamespace: home
+  timeout: 5m
+  wait: false
+  postBuild:
+    substitute:
+      APP: *app
+      NS: home
+      GATUS_PORT: "3001"
+      GATUS_SERVICE: meshmonitor
+      # SQLite (/data/meshmonitor.db) plus Apprise config and logs. Upstream's
+      # Helm chart defaults to 1Gi; 2Gi leaves room for message and telemetry
+      # history from a small mesh.
+      CLAIM_CAPACITY: 2Gi
+      CLAIM_STORAGECLASS: longhorn-2-replica
+      # ReadWriteOnce + Snapshot, as home/ev-charge-tracker: a single SQLite file
+      # wants a point-in-time copy, and RWX on Longhorn is an NFS export.
+      CLAIM_ACCESSMODES: ReadWriteOnce
+      # Hour 03 UTC stays reserved for kopiur's full kopia maintenance (R2 is H 6).
+      KOPIUR_LOCAL_CRON: "H 8 * * *"
+      KOPIUR_R2_CRON: "H 6 * * *"
+      KOPIUR_COPYMETHOD: Snapshot
+      KOPIUR_SNAPSHOTCLASS: longhorn-snapclass
