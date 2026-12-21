@@ -153,8 +153,17 @@ the image, so removing `HERMES_DASHBOARD` from the HelmRelease is the step it as
 
 **After a restore:** these keys exist only on the PVC. A kopiur restore from a snapshot
 older than 2026-12-21, or a fresh PVC, starts the gateway with no Webapp: nothing listens on
-9119, the route 503s, and nothing else signals it. Re-run the `hermes config set` commands
-from the table as the gateway user, then restart the pod.
+9119, the route 503s, and nothing else signals it. Re-apply the table as the gateway user,
+then restart the pod:
+
+```bash
+H=(kubectl -n ai exec deploy/hermes -- /command/s6-setuidgid hermes hermes)
+"${H[@]}" config set webapp.enabled true
+"${H[@]}" config set webapp.host 0.0.0.0
+"${H[@]}" config set webapp.port 9119
+"${H[@]}" config set webapp.public_url https://hermes.derekjacobs.dev
+"${H[@]}" config set dashboard.trusted_proxies '["10.69.0.0/16"]'
+```
 
 **Undo:** first `hermes config set webapp.enabled false` (inert until the next start), then
 revert the PR that removed `HERMES_DASHBOARD`. In the other order the reverted pod starts
