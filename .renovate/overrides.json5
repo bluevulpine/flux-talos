@@ -148,5 +148,19 @@
       matchPackageNames: ["ghcr.io/renovatebot/renovate"],
       schedule: ["before 6am on monday"],
     },
+    {
+      // Hermes Agent tagged releases by date (v2026.7.7.2 ... v2026.9.24) until
+      // 2026-09-24, then switched to semver (v0.21.6 on 2026-10-08, now v1.x).
+      // Docker versioning compares the numbers, so 2026.9.24 looked newer than
+      // every v0.x/v1.x tag: no upgrade was ever proposed and the pod sat on
+      // v2026.9.24 for three months. Now that the pod is on v1.x, the same
+      // comparison would offer v2026.9.24 as a "major" update (a downgrade).
+      // Ignore the retired calendar tags. Matched by regex because Renovate
+      // drops the docker.io/ prefix from Docker Hub package names.
+      description: "Hermes Agent: ignore the retired v2026.M.D calendar tags",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["/nousresearch\\/hermes-agent$/"],
+      allowedVersions: "!/^v?20\\d\\d\\./",
+    },
   ],
 }
