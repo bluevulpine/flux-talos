@@ -39,12 +39,12 @@ OpenBao `secret/meshtastic`: `Meshtastic__Mqtt__ConverterUser` and
 `Meshtastic__Mqtt__ConverterPassword`, a mosquitto user with `topic readwrite msh/US/2/#`.
 The gateway radio's own login is `Meshtastic__Mqtt__Gateway*` in the same item.
 
-`Meshtastic__Mqtt__Church*` is the login for a second gateway planned at St. John's church
+`Meshtastic__Mqtt__Church*` is the login for the second gateway at St. John's church
 (see below). The broker side of every login here, `passwd.conf` and `acl.conf`, is in
 OpenBao `secret/mosquitto`. Keep radio passwords to 31 characters: the firmware's field is
 32 bytes including the terminator.
 
-## The church gateway (planned, 2026-12)
+## The church gateway (2026-12)
 
 The church has internet and is in easy radio range, so an ESP32 node there can skip the long
 radio hop to the home gateway, which stays as the backup path.
@@ -53,11 +53,16 @@ radio hop to the home gateway, which stays as the backup path.
 |---|---|---|
 | Server / TLS | the broker's public name, TLS on (8883) | The login crosses the internet. The RAK Ethernet gateway has no TLS; ESP32 does, but firmware 2.8.3 does not verify the certificate (`setInsecure()`) |
 | Encryption enabled | **off** | The converter has no PSK: encrypted uplinks would be dropped, and a radio with this on ignores the converter's decoded downlinks, i.e. the alarm acks |
-| Uplink and downlink | on for `pbridge` only | Its login is limited to `msh/US/2/e/pbridge/#` |
+| Uplink and downlink | on for `pbridge` and `bluevulpine` | Its login is limited to `msh/US/2/e/pbridge/#` and `msh/US/2/e/bluevulpine/#`: the device is off site, so a lost or copied login must not reach anything else. `bluevulpine` (the owner's private channel) is bridged town to home on purpose; the public channel is not, because a hidden MQTT link would distort the shared mesh's hop counts and airtime |
 
 Two gateways mean the same transmission can arrive twice, on
 `msh/US/2/json/pbridge/<gateway>`. Both copies carry the radio's packet `id`; consumers
 must drop repeats by it, or a late copy of an old alarm looks like a new one.
+
+Each gateway also downlinks what the other uplinked, so traffic heard at one end is
+retransmitted at the other; radios drop packets whose `id` they have already seen. With
+encryption off, `bluevulpine` positions (precise on that channel) sit on the broker and on
+`msh/US/2/json/bluevulpine/` in plain text, readable by the logins with `msh/US/2/#` or wider.
 
 ## Checking it
 
