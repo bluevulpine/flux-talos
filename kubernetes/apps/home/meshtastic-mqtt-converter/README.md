@@ -51,16 +51,20 @@ radio hop to the home gateway, which stays as the backup path.
 
 | Setting | Value | Why |
 |---|---|---|
-| Server / TLS | the broker's public name, TLS on (8883) | The login crosses the internet. The RAK Ethernet gateway has no TLS; ESP32 does, but firmware 2.8.3 does not verify the certificate (`setInsecure()`) |
+| Server / TLS | the broker's public name, TLS on (8883) | The login crosses the internet. The RAK Ethernet gateway has no TLS; ESP32 does, but firmware 2.8.3 does not verify the certificate (`setInsecure()`), so TLS stops passive eavesdropping only. Someone on-path at the church or its ISP could pose as the broker and capture the login, then forge `pbridge` uplinks (alarms or clears in Home Assistant) and downlinks (fake acks), and read both channels. Rotate the password if the gateway ever sat on an untrusted network |
 | Encryption enabled | **off** | The converter has no PSK: encrypted uplinks would be dropped, and a radio with this on ignores the converter's decoded downlinks, i.e. the alarm acks |
 | Uplink and downlink | on for `pbridge` and `bluevulpine` | Its login is limited to `msh/US/2/e/pbridge/#` and `msh/US/2/e/bluevulpine/#`: the device is off site, so a lost or copied login must not reach anything else. `bluevulpine` (the owner's private channel) is bridged town to home on purpose; the public channel is not, because a hidden MQTT link would distort the shared mesh's hop counts and airtime |
 
 Two gateways mean the same transmission can arrive twice, on
-`msh/US/2/json/pbridge/<gateway>`. Both copies carry the radio's packet `id`; consumers
-must drop repeats by it, or a late copy of an old alarm looks like a new one.
+`msh/US/2/json/pbridge/<gateway>`. Both copies carry the radio's `from` and packet `id`;
+consumers must drop repeats by that pair (the firmware's own duplicate key), or a late copy
+of an old alarm looks like a new one.
 
 Each gateway also downlinks what the other uplinked, so traffic heard at one end is
-retransmitted at the other; radios drop packets whose `id` they have already seen. With
+retransmitted at the other; radios drop packets whose (`from`, `id`) they have already seen.
+That includes the converter's own downlinks, which both gateways transmit: give every
+`send*` command a random non-zero `id` (the converter defaults it to 0, which radios may not
+de-duplicate). With
 encryption off, `bluevulpine` positions (precise on that channel) sit on the broker and on
 `msh/US/2/json/bluevulpine/` in plain text, readable by the logins with `msh/US/2/#` or wider.
 
