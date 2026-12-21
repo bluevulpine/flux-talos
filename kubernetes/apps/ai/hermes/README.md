@@ -1,7 +1,7 @@
 # hermes
 
 [Hermes Agent](https://hermes-agent.nousresearch.com/) (Nous Research) running as a
-supervised gateway with the built-in web dashboard, authenticated against Authentik
+supervised gateway serving the browser Webapp, authenticated against Authentik
 over standard OIDC.
 
 ## Why in-cluster and not the TrueNAS app
@@ -33,12 +33,11 @@ start as root to fix ownership on `/opt/data` before dropping. `CHOWN`, `DAC_OVE
 the same set the TrueNAS catalog app grants. `HERMES_ALLOW_ROOT_GATEWAY` is **not**
 set, so the agent process itself never runs as root.
 
-**API server on the pod IP, gated by Cilium.** The dashboard talks to the gateway over the
-OpenAI-compatible API on 8642, so it cannot be switched off. Since Paperclip slice one
+**API server on the pod IP, gated by Cilium.** The OpenAI-compatible API listens on 8642. Since Paperclip slice one
 it binds `0.0.0.0` and the Service exposes it as port `api`, so Paperclip can POST
 `/v1/runs` — and `ciliumnetworkpolicy.yaml` is what narrows the unattended-approval
 surface (see below) instead of the bind address: ingress to 8642 is allowed from
-`app.kubernetes.io/name=paperclip` pods in `ai` and no other pod; the dashboard's 9119
+`app.kubernetes.io/name=paperclip` pods in `ai` and no other pod; the Webapp's 9119
 is re-allowed from the `internal` Gateway's Envoy pods. **Known gap:** Cilium's
 `allow-localhost` default exempts the local node from policy, so `hostNetwork` pods on
 whichever node runs hermes (cilium-agent, node-exporter) can still reach 8642;
@@ -47,7 +46,7 @@ cluster-wide, which was judged too wide a change for this. The policy is ingress
 on purpose (an egress block would cut every outbound platform). The liveness probe
 stays `exec`+`curl` so it never depends on the policy.
 
-**One hostname.** `HERMES_DASHBOARD_PUBLIC_URL` adds its exact host to the dashboard's
+**One hostname.** `webapp.public_url` adds its exact host to the Webapp's
 Host / WebSocket-Origin guard, so a second entry point (a Tailscale MagicDNS name, say)
 would be rejected at the WebSocket handshake. There is no `tailscale` GatewayClass in
 this cluster anyway — only `envoy`. Tailnet clients reach the same internal HTTPRoute:
@@ -110,7 +109,7 @@ Both supported Anthropic paths establish the credential inside `/opt/data`, not 
   loader auto-seeds a pool entry from it. A placeholder or stale value therefore does not
   sit inert; it becomes a selectable credential that fails at call time.
 
-So `hermes setup` (or the dashboard's API Keys page, which edits the same `.env` on the
+So `hermes setup` (or the Webapp's settings, which edit the same `.env` on the
 PVC) owns this, and the PVC is backed up by kopiur. This is a deliberate deviation from
 the repo's usual "every secret via OpenBao" pattern — the alternative is an env var that
 can silently poison the credential pool.
@@ -121,10 +120,59 @@ The base Max plan allowance (the usage included in Claude Code by default) is no
 by Hermes — only the extra/overage credits you've added on top are."* Claude Pro cannot
 use this path at all.
 
+## Webapp
+
+The browser UI at `https://hermes.derekjacobs.dev` is the gateway's Webapp (Hermes Desktop's
+workspace in a browser), served by the gateway process on 9119. It replaced the deprecated
+web dashboard (`HERMES_DASHBOARD=1`, an s6 slot running a second copy of Hermes) on
+2026-12-21, after the image moved to v1.0.8 (the Webapp shipped in v0.23.0).
+
+Its settings are in `/opt/data/config.yaml`, not the HelmRelease, because the gateway reads
+them from there (set with `hermes config set`, as the gateway user):
+
+| Key | Value | Why |
+| --- | --- | --- |
+| `webapp.enabled` | `true` | off by default |
+| `webapp.host` | `0.0.0.0` | the default `127.0.0.1` is unreachable from Envoy |
+| `webapp.port` | `9119` | the Service and HTTPRoute port, kept from the dashboard |
+| `webapp.public_url` | `https://hermes.derekjacobs.dev` | OAuth callback and the Host/Origin guard. The Webapp ignores `HERMES_DASHBOARD_PUBLIC_URL` |
+| `dashboard.trusted_proxies` | `["10.69.0.0/16"]` | lets Envoy's `X-Forwarded-Proto: https` mark session cookies `Secure` |
+
+`trusted_proxies` is the whole pod CIDR because the `internal` Envoy pods can land on any
+node. That is safe only because `ciliumnetworkpolicy.yaml` admits nothing but those Envoy
+pods to 9119: change one, re-check the other. Hermes rejects `*` and `/0`.
+
+Sign-in is unchanged: the gateway reads the same `HERMES_DASHBOARD_OIDC_*` variables (issuer
+and scopes in the HelmRelease, client ID from `hermes-secret`) and the same Authentik
+redirect URI, `/auth/callback`. The dashboard's own pages (Chat, Config, Keys, Models, System) are
+gone. The Webapp's Settings and Capabilities replace them.
+
+Settings apply on gateway start only. The deprecation banner's `hermes gateway migrate
+--backends` cannot do this move by itself in a container: the dashboard slot is declared by
+the image, so removing `HERMES_DASHBOARD` from the HelmRelease is the step it asks for.
+
+**After a restore:** these keys exist only on the PVC. A kopiur restore from a snapshot
+older than 2026-12-21, or a fresh PVC, starts the gateway with no Webapp: nothing listens on
+9119, the route 503s, and nothing else signals it. Re-apply the table as the gateway user,
+then restart the pod:
+
+```bash
+H=(kubectl -n ai exec deploy/hermes -- /command/s6-setuidgid hermes hermes)
+"${H[@]}" config set webapp.enabled true
+"${H[@]}" config set webapp.host 0.0.0.0
+"${H[@]}" config set webapp.port 9119
+"${H[@]}" config set webapp.public_url https://hermes.derekjacobs.dev
+"${H[@]}" config set dashboard.trusted_proxies '["10.69.0.0/16"]'
+```
+
+**Undo:** first `hermes config set webapp.enabled false` (inert until the next start), then
+revert the PR that removed `HERMES_DASHBOARD`. In the other order the reverted pod starts
+with the Webapp and the dashboard both wanting 9119.
+
 ## Authentik
 
 Register a **public** OIDC application with authorization-code + PKCE (S256) — the
-`self_hosted` dashboard-auth plugin does not support confidential clients, so there is
+`self_hosted` sign-in plugin does not support confidential clients, so there is
 no client secret.
 
 - Redirect URI: `https://hermes.${SECRET_DOMAIN}/auth/callback`
@@ -132,7 +180,8 @@ no client secret.
 
 **`offline_access` is required, and is not the plugin default.** The bundled scopes are
 `openid profile email`. Without `offline_access` Authentik issues no refresh token, and the
-dashboard — which stores the ID token as the session credential and re-verifies it on every
+Webapp (the same sign-in code the old dashboard used), which stores the ID token as the
+session credential and re-verifies it on every
 request — expires at the ID token's `exp`. Authentik ties that to `access_token_validity`,
 which defaults to **5 minutes**, so the symptom is a full interactive re-login every five
 minutes. Raising `access_token_validity` is the wrong fix: Gitea and Grafana run the same
@@ -148,19 +197,20 @@ presentation only — there is still no authorization decision made from it.
 was requested, the 5-minute ID token put an incidental 5-minute ceiling on a stale session.
 With a refresh token the session is silently renewable for up to `refresh_token_validity`,
 **30 days** on this provider. Because the gate authenticates but does not authorize (below),
-deprovisioning a user in Authentik no longer ends their dashboard session on its own —
+deprovisioning a user in Authentik no longer ends their Webapp session on its own —
 revoke the token or the Authentik session too. That is the normal OIDC bargain and the
 5-minute ceiling was never a real access control, but it was doing something, and this
 removes it.
 
-**The OIDC gate authenticates but does not authorize.** Hermes has no dashboard-side
+**The OIDC gate authenticates but does not authorize.** Hermes has no Webapp-side
 user allowlist — any identity Authentik issues an ID token for gets in. Restrict access
 with an Authentik policy/group binding on the application, not in this repo.
 
-If the ExternalSecret has not synced, the dashboard **refuses to start** rather than
-serving unauthenticated: a non-loopback bind with no registered auth provider is a hard
-fail-closed error. A CrashLoop right after first deploy usually means the secret is
-missing, not that the config is wrong.
+If the ExternalSecret has not synced, the Webapp **refuses to serve** rather than
+serving unauthenticated: a non-loopback bind with no registered sign-in provider is a hard
+fail-closed error. Unlike the old dashboard, which exited, the gateway itself keeps
+running, so the agents stay up, and logs `Webapp unavailable: <reason>`. Nothing listens
+on 9119 then, so the route should 503. `hermes webapp --status` in the pod prints the reason.
 
 ## Multiple users
 
@@ -171,7 +221,7 @@ partitioned by it.
 
 **Profiles** are the isolation unit — separate `config.yaml`, `.env`, `SOUL.md`, memory,
 sessions, skills and cron per profile, with credentials never shared across them. They
-are per-*agent*, not per-*person*; the dashboard has a profile switcher and anyone
+are per-*agent*, not per-*person*; the Webapp has an agent switcher and anyone
 logged in can use it. This pod runs several agents as profiles of one multiplexing
 gateway. That is switched on by `GATEWAY_MULTIPLEX_PROFILES: "true"` in the
 HelmRelease env, **not** left to the implicit default, which refuses under s6. See
@@ -184,7 +234,7 @@ a wider role, an admin kubeconfig, or a talosconfig.
 
 `approvals.unattended_mode` defaults to `deny` for `api_server` / `webhook` sessions —
 there is no human to answer, so dangerous commands are refused instantly. Interactive
-surfaces (this dashboard, Telegram, Discord, Slack) route approvals to real buttons and
+surfaces (the Webapp, Telegram, Discord, Slack) route approvals to real buttons and
 work normally. Do not flip `unattended_mode` to `approve` to "make automation work": that
 is YOLO for anything that reaches the endpoint.
 
