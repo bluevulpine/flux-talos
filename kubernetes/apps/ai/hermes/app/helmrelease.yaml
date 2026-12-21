@@ -117,12 +117,15 @@ spec:
               # note and would have put the key and ciphertext into Syncthing and
               # Gitea. Must stay under /opt/data: HERMES_WRITE_SAFE_ROOT.
               OBSIDIAN_VAULT_PATH: /opt/data/obsidian
-              HERMES_DASHBOARD: "1"
-              HERMES_DASHBOARD_HOST: "0.0.0.0"
-              HERMES_DASHBOARD_PORT: &port 9119
-              # Required behind Envoy: controls OAuth callback construction and
-              # the Host/WebSocket-Origin guard. Must match the HTTPRoute host.
-              HERMES_DASHBOARD_PUBLIC_URL: "https://hermes.${SECRET_DOMAIN}"
+              # The browser UI is the gateway's Webapp, not the deprecated web
+              # dashboard (HERMES_DASHBOARD=1, removed). Its address lives in
+              # /opt/data/config.yaml, not here, because the gateway reads it from
+              # the `webapp:` block: enabled true, host 0.0.0.0, port 9119,
+              # public_url https://hermes.<domain> (OAuth callback + Host/Origin
+              # guard; must match the HTTPRoute host). dashboard.trusted_proxies
+              # (pod CIDR) lets Envoy's X-Forwarded-Proto mark cookies Secure.
+              # The Webapp signs in with the same OIDC settings below (client ID
+              # from hermes-secret). See README.md "## Webapp".
               HERMES_DASHBOARD_OIDC_ISSUER: "https://sso.${SECRET_DOMAIN}/application/o/hermes/"
               # Not the plugin default ("openid profile email"). Both scopes are
               # load-bearing and the reasoning is in README.md "## Authentik".
@@ -131,8 +134,7 @@ spec:
               # uid/gid for the gateway itself. Matches fsGroup below.
               HERMES_UID: "10000"
               HERMES_GID: "10000"
-              # The dashboard reaches the gateway over this API, so it cannot be
-              # switched off. It binds the pod IP so Paperclip can POST /v1/runs,
+              # The OpenAI-compatible API. It binds the pod IP so Paperclip can POST /v1/runs,
               # and ciliumnetworkpolicy.yaml is what keeps other PODS out:
               # ingress to 8642 is allowed from pods labelled
               # app.kubernetes.io/name=paperclip in this namespace, nothing more.
@@ -147,8 +149,9 @@ spec:
               # Serve every profile under /opt/data/profiles from this one gateway
               # (one Hermes per agent profile, not one pod per agent; see
               # docs/superpowers/specs/2026-10-03-hermes-matrix-pilot-design.md).
-              # MUST be explicit: v0.21.4's implicit default refuses on s6-supervised
-              # containers (_host_supports_migration), and PID 1 here is s6-svscan,
+              # MUST be explicit: the implicit default (still in v1.0.8,
+              # gateway_multiplex_mode.implicit_multiplex_blocker) refuses on
+              # s6-supervised containers (_host_supports_migration), and PID 1 here is s6-svscan,
               # so without this a second profile would run as a second gateway
               # process. An explicit true logs nothing at boot; check
               # /opt/data/gateway_state.json served_profiles instead.
@@ -220,7 +223,7 @@ spec:
               # exec, like the hermes container: keeps the probe off the
               # CiliumNetworkPolicy. Same check as the image's own HEALTHCHECK.
               # Liveness only. A readiness probe on a sidecar marks the whole
-              # pod NotReady, and the Service would drop 9119 (dashboard) and
+              # pod NotReady, and the Service would drop 9119 (Webapp) and
               # 8642 (paperclip -> hermes API) because Syncthing was slow to
               # start. Liveness restarts just this container; the GUI route
               # may 503 for a moment while it does.
@@ -268,7 +271,7 @@ spec:
         controller: hermes
         ports:
           http:
-            port: *port
+            port: 9119
           # Gated by ciliumnetworkpolicy.yaml (paperclip only).
           api:
             port: 8642

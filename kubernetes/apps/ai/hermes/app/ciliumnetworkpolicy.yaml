@@ -20,7 +20,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: hermes
   ingress:
-    # Selecting hermes makes it default-deny for ingress, so the dashboard's
+    # Selecting hermes makes it default-deny for ingress, so the Webapp's
     # existing path has to be re-allowed: the `internal` Gateway's Envoy pods
     # in `network`. Probes are exec (no kubelet traffic to re-allow); nothing
     # scrapes hermes. 8384 is the Syncthing sidecar's GUI, behind the same
