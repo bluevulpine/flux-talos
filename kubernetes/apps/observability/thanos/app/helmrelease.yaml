@@ -85,6 +85,14 @@ spec:
       # were marked no-compact (`thanos tools bucket mark`), so the backlog is
       # downsampled and deleted rather than compacted first; the marks stay
       # with the blocks and go when retention deletes them.
+      # Third halt, 2026-12-17T07:44Z, at 250Gi: two-day blocks had reached
+      # 18-19 GiB, so one group was 130 GiB of inputs plus about the same
+      # output. Not a sizing problem: half the samples were Hubble's
+      # hubble_port_distribution_total (one series per port, dropped at scrape
+      # since, see the cilium HelmRelease). The seven blocks of 2026-12-03..17
+      # were marked no-compact the same way. Before growing this volume again,
+      # look for what is growing: sum by(job) of
+      # scrape_samples_post_metric_relabeling over a few weeks.
       # The live PVC is grown online, `kubectl patch pvc data-thanos-compact-0`
       # (Longhorn allowVolumeExpansion); this value keeps the chart in sync.
       # volumeClaimTemplates are immutable, so any change here needs
