@@ -7,6 +7,7 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
 components:
-  # volsync-claim owns the PVC (its dataSourceRef is inert); kopiur backs it up.
-  - ../../../../components/volsync-claim
+  # kopiur-claim owns the PVC: a lost or re-created claim restores from the latest
+  # meshmonitor-local snapshot instead of binding empty (docs/runbooks/kopiur-claim.md).
+  - ../../../../components/kopiur-claim
   - ../../../../components/kopiur

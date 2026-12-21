@@ -39,7 +39,7 @@ spec:
               # Behind Envoy on the internal gateway (HTTPS).
               TRUST_PROXY: "1"
               COOKIE_SECURE: "true"
-              ALLOWED_ORIGINS: https://meshmonitor.${SECRET_DOMAIN}
+              ALLOWED_ORIGINS: https://meshmonitor.derekjacobs.dev
               # Anonymous read access is on by default; the map shows precise
               # positions from the private channels.
               DISABLE_ANONYMOUS: "true"
@@ -105,13 +105,12 @@ spec:
           lbipam.cilium.io/ips: "${SVC_MESHMONITOR_ADDR}"
         # The Virtual Node has no client authentication: anything that reaches it
         # can transmit on every channel the radio has, including fake alarm acks on
-        # pbridge. So only the VLAN 30 clients (Macs, phones, sindri) and the
-        # tailnet. Tailnet clients arrive through the ts-exit-node Connector, which
-        # advertises 172.16.8.0/24 and SNATs; 100.64.0.0/10 covers them only if the
-        # tailnet address survives, see README.
+        # pbridge. So only VLAN 30 (Macs, phones, sindri), routed to the BGP pool
+        # with its source address intact. Tailnet clients come through the
+        # ts-exit-node Connector, which SNATs to its pod address; whether Cilium
+        # checks source ranges for that in-cluster path is untested (README).
         loadBalancerSourceRanges:
           - 192.168.30.0/24
-          - 100.64.0.0/10
         ports:
           meshtastic:
             port: *vnode
@@ -130,7 +129,7 @@ spec:
             namespace: network
             sectionName: https
         hostnames:
-          - meshmonitor.${SECRET_DOMAIN}
+          - meshmonitor.derekjacobs.dev
         rules:
           - backendRefs:
               - identifier: app

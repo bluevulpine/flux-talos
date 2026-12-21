@@ -15,14 +15,14 @@ at the radio (192.168.50.136), or they take MeshMonitor's connection.
 The Virtual Node blocks admin messages unless "Allow admin commands" is turned on for the
 source, but it has **no client authentication**: anything that reaches it can transmit on
 every channel, including `pbridge` (fake alarm acks to the parsonage bridge). Hence
-`loadBalancerSourceRanges` (VLAN 30 and the tailnet). Keep it off any wider network.
+`loadBalancerSourceRanges` (VLAN 30 only). Keep it off any wider network.
 
 ## Settings live in the database
 
 `MESHTASTIC_NODE_IP`, `ENABLE_VIRTUAL_NODE` and `VIRTUAL_NODE_PORT` only seed the first
 source on an empty database, and `ADMIN_PASSWORD` only applies when the first admin is
 created. After that, sources, the Virtual Node, automations and users are edited in the UI
-and stored in SQLite on the `meshmonitor` claim (kopiur backs it up). Editing the env here
+and stored in SQLite on the `meshmonitor` claim (kopiur backs it up and restores it if the claim is re-created). Editing the env here
 changes nothing.
 
 Check after first start: Automation settings that transmit on their own (auto
@@ -43,4 +43,5 @@ subnet route, so no exit node is needed. Whether the Virtual Node's source-range
 sees their tailnet address or the Connector pod's cluster address is not yet tested: if
 tailnet clients are refused, find the source in Cilium's drops
 (`cilium-dbg monitor --type drop` on the node holding the LB IP) and allow that, not the
-whole pod network.
+whole pod network. If they get in without any entry, Cilium is not checking the in-cluster
+path, and any pod in the cluster can reach the Virtual Node too.
