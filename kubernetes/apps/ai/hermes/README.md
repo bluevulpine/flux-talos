@@ -122,7 +122,7 @@ use this path at all.
 
 ## Webapp
 
-The browser UI at `https://hermes.${SECRET_DOMAIN}` is the gateway's Webapp (Hermes Desktop's
+The browser UI at `https://hermes.derekjacobs.dev` is the gateway's Webapp (Hermes Desktop's
 workspace in a browser), served by the gateway process on 9119. It replaced the deprecated
 web dashboard (`HERMES_DASHBOARD=1`, an s6 slot running a second copy of Hermes) on
 2026-12-21, after the image moved to v1.0.8 (the Webapp shipped in v0.23.0).
@@ -135,7 +135,7 @@ them from there (set with `hermes config set`, as the gateway user):
 | `webapp.enabled` | `true` | off by default |
 | `webapp.host` | `0.0.0.0` | the default `127.0.0.1` is unreachable from Envoy |
 | `webapp.port` | `9119` | the Service and HTTPRoute port, kept from the dashboard |
-| `webapp.public_url` | `https://hermes.${SECRET_DOMAIN}` | OAuth callback and the Host/Origin guard. The Webapp ignores `HERMES_DASHBOARD_PUBLIC_URL` |
+| `webapp.public_url` | `https://hermes.derekjacobs.dev` | OAuth callback and the Host/Origin guard. The Webapp ignores `HERMES_DASHBOARD_PUBLIC_URL` |
 | `dashboard.trusted_proxies` | `["10.69.0.0/16"]` | lets Envoy's `X-Forwarded-Proto: https` mark session cookies `Secure` |
 
 `trusted_proxies` is the whole pod CIDR because the `internal` Envoy pods can land on any
@@ -144,12 +144,17 @@ pods to 9119: change one, re-check the other. Hermes rejects `*` and `/0`.
 
 Sign-in is unchanged: the gateway reads the same `HERMES_DASHBOARD_OIDC_*` variables (issuer
 and scopes in the HelmRelease, client ID from `hermes-secret`) and the same Authentik
-redirect URI, `/auth/callback`. The dashboard's own pages (Config, Keys, Models, System) are
+redirect URI, `/auth/callback`. The dashboard's own pages (Chat, Config, Keys, Models, System) are
 gone. The Webapp's Settings and Capabilities replace them.
 
 Settings apply on gateway start only. The deprecation banner's `hermes gateway migrate
 --backends` cannot do this move by itself in a container: the dashboard slot is declared by
 the image, so removing `HERMES_DASHBOARD` from the HelmRelease is the step it asks for.
+
+**After a restore:** these keys exist only on the PVC. A kopiur restore from a snapshot
+older than 2026-12-21, or a fresh PVC, starts the gateway with no Webapp: nothing listens on
+9119, the route 503s, and nothing else signals it. Re-run the `hermes config set` commands
+from the table as the gateway user, then restart the pod.
 
 **Undo:** first `hermes config set webapp.enabled false` (inert until the next start), then
 revert the PR that removed `HERMES_DASHBOARD`. In the other order the reverted pod starts

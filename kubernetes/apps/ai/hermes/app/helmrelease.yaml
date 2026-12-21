@@ -121,7 +121,7 @@ spec:
               # dashboard (HERMES_DASHBOARD=1, removed). Its address lives in
               # /opt/data/config.yaml, not here, because the gateway reads it from
               # the `webapp:` block: enabled true, host 0.0.0.0, port 9119,
-              # public_url https://hermes.<domain> (OAuth callback + Host/Origin
+              # public_url https://hermes.derekjacobs.dev (OAuth callback + Host/Origin
               # guard; must match the HTTPRoute host). dashboard.trusted_proxies
               # (pod CIDR) lets Envoy's X-Forwarded-Proto mark cookies Secure.
               # The Webapp signs in with the same OIDC settings below (client ID
