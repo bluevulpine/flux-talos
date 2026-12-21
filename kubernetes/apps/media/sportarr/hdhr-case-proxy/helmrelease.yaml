@@ -55,7 +55,7 @@ spec:
               # Renovate had nothing to bump, so the 2026-11-18 HTTP/2 CVEs (fixed in 1.31.9)
               # produced no PR. A digest change also changes the pod spec, so Flux rolls it.
               repository: nginx/nginx-unprivileged
-              tag: 1.31.11-alpine@sha256:49e1d0154e09907c0042c8ac6c48b760c3f1a36d0859bbe29be7738134d794b8
+              tag: 1.31.11-alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5
             probes:
               # /healthz is served by nginx itself, NOT proxied. A probe that
               # passed through to Sportarr would restart this proxy whenever
