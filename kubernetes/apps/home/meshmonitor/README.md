@@ -31,10 +31,19 @@ parsonage channel must not get replies from a dashboard.
 
 ## Login
 
-Proof of concept with the local admin (`admin`, password in OpenBao `meshmonitor`,
-`Meshmonitor__AdminPassword`). Anonymous access is off (`DISABLE_ANONYMOUS`) because the
-map shows precise positions from the private channels. The plan is Authentik OIDC
-(`OIDC_*` env) once it has proved useful.
+Authentik OIDC: application slug `meshmonitor`, redirect URI (strict)
+`https://meshmonitor.derekjacobs.dev/api/auth/oidc/callback`. The provider lives in
+Authentik, not in this repo; its client id and secret are in OpenBao `meshmonitor`
+(`Meshmonitor__OidcClientId`, `Meshmonitor__OidcClientSecret`). Only the Authentik group
+`admins` may log in, and it gets admin; membership is re-read at each login.
+
+The local admin (`admin`, `Meshmonitor__AdminPassword`) stays as the way in when Authentik
+is down, so do not set `DISABLE_LOCAL_AUTH`. An SSO login makes its own account and never
+takes over a local admin. If Authentik is unreachable when the pod starts, MeshMonitor
+retries discovery for about five minutes and then stops: restart the pod.
+
+Anonymous access is off (`DISABLE_ANONYMOUS`) because the map shows precise positions from
+the private channels.
 
 ## Tailnet
 
