@@ -9,7 +9,8 @@ on the home LAN → mosquitto → this converter → Home Assistant.
 
 Meshtastic firmware 2.8.0 removed JSON output over MQTT (`mqtt.json_enabled` is ignored).
 The project's replacement is [meshtastic/mqtt-converter](https://github.com/meshtastic/mqtt-converter),
-which reproduces the old firmware JSON field for field.
+which reproduces the old firmware JSON field for field. One exception: for packets that arrive
+encrypted, `channel` is the channel hash, not its index. Use the channel name in the topic.
 
 | Direction | Reads | Writes |
 |---|---|---|
@@ -72,8 +73,8 @@ of an old alarm looks like a new one.
 Each gateway also downlinks what the other uplinked, so traffic heard at one end is
 retransmitted at the other; radios drop packets whose (`from`, `id`) they have already seen.
 That includes the converter's own downlinks, which both gateways transmit: give every
-`send*` command a random non-zero `id` and an explicit `from` (the converter defaults both
-to 0, which radios may not de-duplicate). Home Assistant's parsonage acks set both.
+`send*` command a random non-zero `id` and an explicit `from` (the converter defaults `from`
+to 0, and `id` too on a channel it has no key for; radios may not de-duplicate those). Home Assistant's parsonage acks set both.
 
 The converter has no `bluevulpine` key, so with encryption on that channel produces no JSON and
 its positions (precise on that channel) stay encrypted on the broker. A gateway with encryption
