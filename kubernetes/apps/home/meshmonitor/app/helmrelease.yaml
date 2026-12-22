@@ -43,6 +43,15 @@ spec:
               # Anonymous read access is on by default; the map shows precise
               # positions from the private channels.
               DISABLE_ANONYMOUS: "true"
+              # Authentik login; client id and secret come from the Secret. The
+              # issuer must match discovery exactly, trailing slash included.
+              OIDC_ISSUER: https://sso.derekjacobs.dev/application/o/meshmonitor/
+              OIDC_REDIRECT_URI: https://meshmonitor.derekjacobs.dev/api/auth/oidc/callback
+              # Authentik sends `groups` with the profile scope. Without these two,
+              # the first SSO user becomes admin and any Authentik user can log in.
+              # `admins` is the exact name; `authentik Admins` is a different group.
+              OIDC_ADMIN_GROUPS: admins
+              OIDC_ALLOWED_GROUPS: admins
             envFrom:
               - secretRef:
                   name: meshmonitor-secret
