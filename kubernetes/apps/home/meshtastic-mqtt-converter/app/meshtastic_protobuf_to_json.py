@@ -10,6 +10,8 @@ import json
 import base64
 import logging
 import argparse
+import os
+import secrets
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.backends import default_backend
 import struct
@@ -34,13 +36,40 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 
+# LOCAL PATCH (flux-talos): one key per channel. Upstream has a single --psk for every
+# channel. JSON object, channel name -> base64 AES key. Errors never quote the value: it
+# is a secret and this goes to the pod log.
+def load_channel_psks(raw):
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        keys = {name: base64.b64decode(value, validate=True) for name, value in parsed.items()}
+    except (ValueError, TypeError, AttributeError):
+        raise SystemExit("MESHTASTIC_CHANNEL_PSKS is not a JSON object of channel name -> base64 key") from None
+    for name, key in keys.items():
+        if len(key) not in (16, 32):
+            raise SystemExit(f"MESHTASTIC_CHANNEL_PSKS: key for {name} is {len(key)} bytes, need 16 or 32")
+    return keys
+
+
+# LOCAL PATCH (flux-talos): firmware Channels::hashFor(). An encrypted packet's `channel`
+# is this hash, not an index; radios use it to pick the key.
+def channel_hash(name, key):
+    h = 0
+    for b in name.encode('utf-8') + key:
+        h ^= b
+    return h
+
+
 class MeshtasticConverter:
-    def __init__(self, broker, port, username, password, region, root_topic, psk=None):
+    def __init__(self, broker, port, username, password, region, root_topic, psk=None, channel_psks=None):
         self.broker = broker
         self.port = port
         self.region = region
         self.root_topic = root_topic
         self.psk = self.decode_psk(psk) if psk else None
+        self.channel_psks = channel_psks or {}
         
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         if username:
@@ -79,83 +108,56 @@ class MeshtasticConverter:
         logger.error(f"Could not decode PSK: {psk_str}")
         return None
     
-    def decrypt_packet(self, packet):
-        if not self.psk or len(self.psk) == 0:
+    # LOCAL PATCH (flux-talos): decrypt_packet/encrypt_packet rewritten. Upstream used one
+    # key for every channel, accepted whatever parsed, and encrypted with the sender in the
+    # wrong nonce bytes and a channel index instead of the hash, so no radio could read it.
+    def channel_key(self, channel_name):
+        # "PKI" is direct messages, encrypted to the recipient: no channel key opens them.
+        if channel_name == 'PKI':
+            return None
+        key = self.channel_psks.get(channel_name, self.psk)
+        if key and len(key) == 1:
+            default = bytearray([0xd4, 0xf1, 0xbb, 0x3a, 0x20, 0x29, 0x07, 0x59,
+                                 0xf0, 0xbc, 0xff, 0xab, 0xcf, 0x4e, 0x69, 0x01])
+            default[-1] = (default[-1] + key[0] - 1) & 0xff
+            key = bytes(default)
+        return key or None
+
+    @staticmethod
+    def crypt(key, packet, data):
+        # Firmware CryptoEngine::initNonce(): packet id (u64), sender (u32), counter (u32).
+        # AES-CTR, so the same operation encrypts and decrypts.
+        nonce = struct.pack('<QII', packet.id, getattr(packet, 'from'), 0)
+        cipher = Cipher(algorithms.AES(key), modes.CTR(nonce), backend=default_backend()).encryptor()
+        return cipher.update(data) + cipher.finalize()
+
+    def decrypt_packet(self, packet, channel_name):
+        key = self.channel_key(channel_name)
+        if not key or packet.channel != channel_hash(channel_name, key):
             return False
-        
-        if not packet.HasField('encrypted') or len(packet.encrypted) == 0:
-            return False
-        
+        # CTR has no integrity check: a wrong key gives noise that can still parse. Require
+        # a port number the firmware knows, as well as the hash above.
+        data = mesh_pb2.Data()
         try:
-
-            if len(self.psk) == 1:
-
-                key = bytearray([0xd4, 0xf1, 0xbb, 0x3a, 0x20, 0x29, 0x07, 0x59,
-                                0xf0, 0xbc, 0xff, 0xab, 0xcf, 0x4e, 0x69, 0x01])
-                if self.psk[0] > 1:
-                    key[-1] += (self.psk[0] - 1)
-                key = bytes(key)
-            else:
-                key = self.psk
-            
-
-            packet_id = packet.id
-            from_node = getattr(packet, 'from')
-            
-
-            nonce = struct.pack('<I', packet_id) + bytes(4) + struct.pack('<I', from_node) + bytes(4)
-            
-
-            cipher = Cipher(algorithms.AES(key), modes.CTR(nonce), backend=default_backend())
-            decryptor = cipher.decryptor()
-            decrypted = decryptor.update(packet.encrypted) + decryptor.finalize()
-            
-
-            packet.decoded.ParseFromString(decrypted)
-            return True
-            
-        except Exception as e:
-            logger.debug(f"Decryption failed: {e}")
+            data.ParseFromString(self.crypt(key, packet, packet.encrypted))
+        except Exception:
+            data.Clear()
+        if data.portnum == 0 or data.portnum not in portnums_pb2.PortNum.values():
+            logger.warning(f"Could not decrypt packet {packet.id} on {channel_name}: wrong key?")
             return False
-    
-    def encrypt_packet(self, packet):
-        if not self.psk or len(self.psk) == 0:
+        packet.decoded.CopyFrom(data)
+        return True
+
+    def encrypt_packet(self, packet, channel_name):
+        key = self.channel_key(channel_name)
+        if not key:
             return
-        
-        if not packet.HasField('decoded'):
-            return
-        
-        try:
+        if not packet.id:
+            # The id is in the nonce: a fixed 0 would reuse one keystream for every message.
+            packet.id = secrets.randbelow(2**32 - 1) + 1
+        packet.channel = channel_hash(channel_name, key)
+        packet.encrypted = self.crypt(key, packet, packet.decoded.SerializeToString())
 
-            if len(self.psk) == 1:
-                key = bytearray([0xd4, 0xf1, 0xbb, 0x3a, 0x20, 0x29, 0x07, 0x59,
-                                0xf0, 0xbc, 0xff, 0xab, 0xcf, 0x4e, 0x69, 0x01])
-                if self.psk[0] > 1:
-                    key[-1] += (self.psk[0] - 1)
-                key = bytes(key)
-            else:
-                key = self.psk
-            
-
-            plaintext = packet.decoded.SerializeToString()
-            
-
-            packet_id = packet.id if packet.id else 0
-            from_node = getattr(packet, 'from')
-            nonce = struct.pack('<I', packet_id) + struct.pack('<I', from_node) + bytes(8)
-            
-
-            cipher = Cipher(algorithms.AES(key), modes.CTR(nonce), backend=default_backend())
-            encryptor = cipher.encryptor()
-            encrypted = encryptor.update(plaintext) + encryptor.finalize()
-            
-
-            packet.encrypted = encrypted
-            packet.ClearField('decoded')
-            
-        except Exception as e:
-            logger.error(f"Encryption failed: {e}")
-        
     def on_connect(self, client, userdata, flags, rc, properties=None):
         if rc == 0:
 
@@ -276,8 +278,7 @@ class MeshtasticConverter:
             envelope.gateway_id = json_data.get('gateway_id', '')
             
 
-            if self.psk:
-                self.encrypt_packet(envelope.packet)
+            self.encrypt_packet(envelope.packet, channel_name)
             
 
             protobuf_topic = f"{self.root_topic}/{self.region}/2/e/{channel_name}/{envelope.gateway_id}"
@@ -301,7 +302,7 @@ class MeshtasticConverter:
             
 
             if envelope.packet.HasField('encrypted'):
-                self.decrypt_packet(envelope.packet)
+                self.decrypt_packet(envelope.packet, channel)
             
             json_data = self.convert_to_json(envelope)
             if json_data:
@@ -659,7 +660,8 @@ if __name__ == "__main__":
         logger.setLevel(logging.DEBUG)
     
     converter = MeshtasticConverter(
-        args.broker, args.port, args.username, args.password, args.region, args.root_topic, args.psk
+        args.broker, args.port, args.username, args.password, args.region, args.root_topic, args.psk,
+        channel_psks=load_channel_psks(os.environ.get('MESHTASTIC_CHANNEL_PSKS'))
     )
     
     try:

@@ -9,7 +9,8 @@ on the home LAN → mosquitto → this converter → Home Assistant.
 
 Meshtastic firmware 2.8.0 removed JSON output over MQTT (`mqtt.json_enabled` is ignored).
 The project's replacement is [meshtastic/mqtt-converter](https://github.com/meshtastic/mqtt-converter),
-which reproduces the old firmware JSON field for field.
+which reproduces the old firmware JSON field for field. One exception: for packets that arrive
+encrypted, `channel` is the channel hash, not its index. Use the channel name in the topic.
 
 | Direction | Reads | Writes |
 |---|---|---|
@@ -21,12 +22,16 @@ which reproduces the old firmware JSON field for field.
 Upstream publishes no container image, so:
 
 - `app/meshtastic_protobuf_to_json.py` is vendored from upstream commit
-  `8b17d3605181` (2026-11-21, GPL-3.0-or-later; see the upstream LICENSE) with one local
-  patch, marked `LOCAL PATCH`: downlinks get `hop_start` (from the JSON, else equal to
-  `hop_limit`). Firmware 2.8 silently drops a downlink whose `hop_start` is below its
-  `hop_limit`, and upstream never sets it; re-apply the patch on update unless upstream
-  has fixed it. To update,
-  fetch the file at a newer commit, read the diff, and change the commit here.
+  `8b17d3605181` (2026-11-21, GPL-3.0-or-later; see the upstream LICENSE) with two local
+  patches, marked `LOCAL PATCH`; re-apply them on update unless upstream has fixed them:
+  - Downlinks get `hop_start` (from the JSON, else equal to `hop_limit`). Firmware 2.8
+    silently drops a downlink whose `hop_start` is below its `hop_limit`, and upstream
+    never sets it.
+  - Encryption takes one key per channel (`MESHTASTIC_CHANNEL_PSKS`) and matches the
+    firmware. Upstream encrypts downlinks with the sender in the wrong nonce bytes and a
+    channel index where radios expect the channel hash, so no radio could read them.
+
+  To update, fetch the file at a newer commit, read the diff, and change the commit here.
 - `app/requirements.txt` is hash-locked for Python 3.13 on Linux:
   `uv pip compile app/requirements.in --python-version 3.13 --python-platform linux --generate-hashes`
   with `paho-mqtt>=2.0.0`, `meshtastic>=2.7.3`, `cryptography>=41.0.0` (upstream's list).
@@ -38,6 +43,10 @@ Upstream publishes no container image, so:
 OpenBao `secret/meshtastic`: `Meshtastic__Mqtt__ConverterUser` and
 `Meshtastic__Mqtt__ConverterPassword`, a mosquitto user with `topic readwrite msh/US/2/#`.
 The gateway radio's own login is `Meshtastic__Mqtt__Gateway*` in the same item.
+
+`Meshtastic__Channel__PbridgePsk` is the `pbridge` channel key (base64). With it the converter
+reads encrypted `pbridge` uplinks and encrypts its downlinks. If the channel key changes on the
+radios, change it here too, or Home Assistant hears nothing and the bridge gets no acks.
 
 `Meshtastic__Mqtt__Church*` is the login for the second gateway at St. John's church
 (see below). The broker side of every login here, `passwd.conf` and `acl.conf`, is in
@@ -52,8 +61,9 @@ radio hop to the home gateway, which stays as the backup path.
 | Setting | Value | Why |
 |---|---|---|
 | Server / TLS | the broker's public name, TLS on (8883) | The login crosses the internet. The RAK Ethernet gateway has no TLS; ESP32 does, but firmware 2.8.3 does not verify the certificate (`setInsecure()`), so TLS stops passive eavesdropping only. Someone on-path at the church or its ISP could pose as the broker and capture the login, then forge `pbridge` uplinks (alarms or clears in Home Assistant) and downlinks (fake acks), and read both channels. Rotate the password if the gateway ever sat on an untrusted network |
-| Encryption enabled | **off** | The converter has no PSK: encrypted uplinks would be dropped, and a radio with this on ignores the converter's decoded downlinks, i.e. the alarm acks |
-| Uplink and downlink | on for `pbridge` and `bluevulpine` | Its login is limited to `msh/US/2/e/pbridge/#` and `msh/US/2/e/bluevulpine/#`: the device is off site, so a lost or copied login must not reach anything else. `bluevulpine` (the owner's private channel) is bridged town to home on purpose; the public channel is not, because a hidden MQTT link would distort the shared mesh's hop counts and airtime |
+| Role | Client, not Client Mute | A downlink reaches the air only by being rebroadcast, which Client Mute never does: acks would stop at the gateway |
+| Encryption enabled | **on**, on both gateways | Remote admin and direct messages (PKI) cross the broker only when encrypted. A radio with this on ignores plaintext downlinks, so the converter must have the `pbridge` key first. It reads plaintext uplinks too, so gateways can be switched one at a time |
+| Uplink and downlink | on for `pbridge` and `bluevulpine` | Its login is limited to `msh/US/2/e/pbridge/#`, `msh/US/2/e/bluevulpine/#` and, for direct messages, reading `msh/US/2/e/PKI/+` and writing its own `msh/US/2/e/PKI/!25d26503`: the device is off site, so a lost or copied login must not reach anything else. `bluevulpine` (the owner's private channel) is bridged town to home on purpose; the public channel is not, because a hidden MQTT link would distort the shared mesh's hop counts and airtime |
 
 Two gateways mean the same transmission can arrive twice, on
 `msh/US/2/json/pbridge/<gateway>`. Both copies carry the radio's `from` and packet `id`;
@@ -63,11 +73,12 @@ of an old alarm looks like a new one.
 Each gateway also downlinks what the other uplinked, so traffic heard at one end is
 retransmitted at the other; radios drop packets whose (`from`, `id`) they have already seen.
 That includes the converter's own downlinks, which both gateways transmit: give every
-`send*` command a random non-zero `id` and an explicit `from` (the converter defaults both
-to 0, which radios may not de-duplicate). Home Assistant's parsonage acks set both.
+`send*` command a random non-zero `id` and an explicit `from` (the converter defaults `from`
+to 0, and `id` too on a channel it has no key for; radios may not de-duplicate those). Home Assistant's parsonage acks set both.
 
-With encryption off, `bluevulpine` positions (precise on that channel) sit on the broker and on
-`msh/US/2/json/bluevulpine/` in plain text, readable by the logins with `msh/US/2/#` or wider.
+The converter has no `bluevulpine` key, so with encryption on that channel produces no JSON and
+its positions (precise on that channel) stay encrypted on the broker. A gateway with encryption
+off puts them there, and on `msh/US/2/json/bluevulpine/`, in plain text.
 
 ## Checking it
 
