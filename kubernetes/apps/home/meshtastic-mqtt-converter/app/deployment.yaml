@@ -80,8 +80,8 @@ spec:
             # The script takes the password only as an argument; it is visible to
             # anything that can read this pod's process list, i.e. the pod itself.
             - --password=$(MQTT_PASSWORD)
-            # No --psk: the gateway uplinks with mqtt.encryption_enabled false, so the
-            # packets arrive decoded. Set one only if that changes (one PSK per converter).
+            # No --psk: that is one key for every channel. Keys come per channel from
+            # MESHTASTIC_CHANNEL_PSKS in the secret (local patch, see README.md).
           env:
             - {name: PYTHONPATH, value: /deps}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
