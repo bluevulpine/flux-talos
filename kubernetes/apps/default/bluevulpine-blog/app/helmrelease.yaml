@@ -26,7 +26,7 @@ spec:
           app:
             image:
               repository: gitea.derekjacobs.dev/bluevulpine/bluevulpine.net.web
-              tag: "41-87a41238" # {"$imagepolicy": "flux-system:bluevulpine-blog:tag"}
+              tag: "42-a0ddfa2c" # {"$imagepolicy": "flux-system:bluevulpine-blog:tag"}
             probes:
               liveness: &probes
                 enabled: true
