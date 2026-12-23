@@ -9,6 +9,7 @@ resources:
   - ./prometheusrule.yaml
   - ./prometheusrule-chronos.yaml
   - ./prometheusrule-spark-llm.yaml
+  - ./prometheusrule-wingbits.yaml
   - ./scrapeconfig.yaml
   - ./alertmanagerconfig.yaml
   - ./externalsecret.yaml
@@ -33,6 +34,10 @@ configMapGenerator:
     options:
       annotations:
         grafana_folder: DGX Spark
+  # Wingbits WB200 ADS-B station: reads the wingbits scrape in this app.
+  - name: wingbits-dashboard
+    files:
+      - wingbits-dashboard.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
