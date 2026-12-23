@@ -110,6 +110,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: productivity
+            url: https://homebox.${SECRET_DOMAIN}/api/v1/status
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].health == true"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Homebox"
           gethomepage.dev/group: "Productivity"

@@ -128,6 +128,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: home
+            url: https://meshmonitor.derekjacobs.dev/api/health
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].status == ok"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "MeshMonitor"
           gethomepage.dev/group: "Home"

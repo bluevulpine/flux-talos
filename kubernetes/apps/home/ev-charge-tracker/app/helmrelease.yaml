@@ -97,6 +97,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: home
+            url: https://ev-charge-tracker.${SECRET_DOMAIN}/api/health
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].ok == true"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "EV Charge Tracker"
           gethomepage.dev/group: "Home"

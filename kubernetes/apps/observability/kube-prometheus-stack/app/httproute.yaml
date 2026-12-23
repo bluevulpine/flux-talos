@@ -7,6 +7,9 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: observability
+      url: https://prometheus.${SECRET_DOMAIN}/-/healthy
+      conditions:
+        - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/icon: prometheus.png
     gethomepage.dev/name: Prometheus
@@ -31,6 +34,9 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: observability
+      url: https://alertmanager.${SECRET_DOMAIN}/-/healthy
+      conditions:
+        - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/icon: alertmanager.png
     gethomepage.dev/name: Alert-Manager

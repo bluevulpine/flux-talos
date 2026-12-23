@@ -7,6 +7,9 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: observability
+      url: https://thanos.${SECRET_DOMAIN}/-/healthy
+      conditions:
+        - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
     # many workloads share app.kubernetes.io/name=thanos; pin status to the
     # query-frontend pods that back this route.

@@ -98,6 +98,9 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: media
+            url: https://requests.${SECRET_DOMAIN}/api/v1/status
+            conditions:
+              - "[STATUS] == 200"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Jellyseerr"
           gethomepage.dev/group: "Video"

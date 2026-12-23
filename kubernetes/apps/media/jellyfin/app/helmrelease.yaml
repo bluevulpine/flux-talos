@@ -93,6 +93,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: media
+            url: https://jellyfin.${SECRET_DOMAIN}/health
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY] == Healthy"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Jellyfin"
           gethomepage.dev/group: "Video"

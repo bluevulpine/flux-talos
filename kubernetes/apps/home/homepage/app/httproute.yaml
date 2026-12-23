@@ -7,6 +7,10 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: home
+      url: https://homepage.${SECRET_DOMAIN}/api/healthcheck
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY] == up"
 spec:
   hostnames: ["homepage.${SECRET_DOMAIN}"]
   parentRefs:
