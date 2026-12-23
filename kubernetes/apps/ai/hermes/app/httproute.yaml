@@ -12,7 +12,7 @@ metadata:
     # allowlist for uptime probes and never touches the auth gate.
     gatus.home-operations.com/endpoint: |
       group: ai
-      path: /api/health
+      url: https://hermes.${SECRET_DOMAIN}/api/health
       conditions:
         - "[STATUS] == 200"
         - "[BODY].ok == true"
