@@ -19,7 +19,8 @@ out = []
 
 
 def metric(name, help_, samples):
-    samples = [(l, v) for l, v in samples if v is not None]
+    # node_exporter rejects the whole file over one value that isn't a number.
+    samples = [(l, v) for l, v in samples if isinstance(v, (int, float)) and not isinstance(v, bool)]
     if samples:
         out.append(f"# HELP {name} {help_}\n# TYPE {name} gauge")
         out.extend(f"{name}{l} {v}" for l, v in samples)
