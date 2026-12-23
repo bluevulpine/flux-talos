@@ -128,7 +128,7 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: home
-            url: https://meshmonitor.${SECRET_DOMAIN}/api/health
+            url: https://meshmonitor.derekjacobs.dev/api/health
             conditions:
               - "[STATUS] == 200"
               - "[BODY].status == ok"

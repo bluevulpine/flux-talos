@@ -7,7 +7,7 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: infrastructure
-      url: https://hubble.${SECRET_DOMAIN}/healthz
+      url: https://hubble.derekjacobs.dev/healthz
       conditions:
         - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
