@@ -364,7 +364,7 @@
     {
       "type": "timeseries",
       "title": "Satellites",
-      "description": "Visible and used in the fix. A slow decline in used satellites points at the antenna or its cable.",
+      "description": "chronos: visible and used in the fix. Wingbits: the count its station reports. A slow decline points at an antenna or its cable.",
       "id": 6,
       "datasource": {
         "type": "prometheus",
@@ -384,7 +384,7 @@
           },
           "refId": "A",
           "expr": "gpsd_satellites_visible{instance=\"chronos\"}",
-          "legendFormat": "Visible",
+          "legendFormat": "chronos visible",
           "range": true,
           "instant": false,
           "editorMode": "code"
@@ -396,7 +396,19 @@
           },
           "refId": "B",
           "expr": "gpsd_satellites_used{instance=\"chronos\"}",
-          "legendFormat": "Used",
+          "legendFormat": "chronos used",
+          "range": true,
+          "instant": false,
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "wingbits_gps_satellites{instance=\"chronos\"}",
+          "legendFormat": "Wingbits",
           "range": true,
           "instant": false,
           "editorMode": "code"
@@ -430,7 +442,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Visible"
+              "options": "chronos visible"
             },
             "properties": [
               {
@@ -445,7 +457,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Used"
+              "options": "chronos used"
             },
             "properties": [
               {
@@ -453,6 +465,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#d95926"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wingbits"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
                 }
               }
             ]
@@ -859,7 +886,7 @@
     {
       "type": "timeseries",
       "title": "Horizontal drift",
-      "description": "Distance from the reference fix stored on chronos. The antenna does not move, so this is GPS error.",
+      "description": "Distance of each receiver from its own reference fix. Neither antenna moves, so this is GPS error.",
       "id": 10,
       "datasource": {
         "type": "prometheus",
@@ -879,7 +906,19 @@
           },
           "refId": "A",
           "expr": "gpsd_position_offset_metres{instance=\"chronos\"}",
-          "legendFormat": "Drift",
+          "legendFormat": "chronos",
+          "range": true,
+          "instant": false,
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "wingbits_gps_position_offset_metres{instance=\"chronos\"}",
+          "legendFormat": "Wingbits",
           "range": true,
           "instant": false,
           "editorMode": "code"
@@ -912,7 +951,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Drift"
+              "options": "chronos"
             },
             "properties": [
               {
@@ -923,12 +962,27 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wingbits"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
           }
         ]
       },
       "options": {
         "legend": {
-          "showLegend": false,
+          "showLegend": true,
           "displayMode": "list",
           "placement": "bottom",
           "calcs": []
@@ -942,7 +996,7 @@
     {
       "type": "timeseries",
       "title": "Altitude drift",
-      "description": "Altitude minus the reference altitude.",
+      "description": "Altitude of each receiver minus its own reference. It shows wander, not which one is right.",
       "id": 11,
       "datasource": {
         "type": "prometheus",
@@ -962,7 +1016,19 @@
           },
           "refId": "A",
           "expr": "gpsd_altitude_offset_metres{instance=\"chronos\"}",
-          "legendFormat": "Drift",
+          "legendFormat": "chronos",
+          "range": true,
+          "instant": false,
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "wingbits_gps_altitude_offset_metres{instance=\"chronos\"}",
+          "legendFormat": "Wingbits",
           "range": true,
           "instant": false,
           "editorMode": "code"
@@ -994,7 +1060,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Drift"
+              "options": "chronos"
             },
             "properties": [
               {
@@ -1005,12 +1071,27 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wingbits"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
           }
         ]
       },
       "options": {
         "legend": {
-          "showLegend": false,
+          "showLegend": true,
           "displayMode": "list",
           "placement": "bottom",
           "calcs": []
