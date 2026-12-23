@@ -277,3 +277,30 @@ endpoints:
         # would be ~2.5h before anyone heard. 2 x 30m is about an hour, and a
         # single Nous blip still does not page.
         failure-threshold: 2
+
+  # GEODNET base station (HyFix MobileCM), Wi-Fi only. About once a month it
+  # degrades and then stops answering until it is power-cycled (PoE: Roof Flex
+  # port 2). While degraded it still answers ping and serves its small login
+  # page in under 0.1s, but larger files stall: on 2026-12-23 this stylesheet
+  # returned its headers and then no data for 60s, and loaded in 0.05s after a
+  # power cycle. So this fetches the stylesheet, not `/`.
+  #
+  # The [BODY] condition is the load-bearing half: gatus reads the body only if
+  # a condition uses it, and a stalled transfer has already sent its 200.
+  #
+  # Weak Wi-Fi may stall it too, so check its access point and signal before
+  # power-cycling. By IP because it has no DNS name.
+  - name: GEODNET station
+    group: iot
+    url: "http://192.168.50.68/bootstrap.min.css"
+    interval: 5m
+    client:
+      timeout: 20s
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == pat(*Bootstrap v*)"
+    alerts:
+      - type: pushover
+        description: web page stalled or unreachable; check Wi-Fi, then power-cycle Roof Flex port 2
+        # 3 x 5m: rides out a reboot or a Wi-Fi roam. The default 5 would be 25m.
+        failure-threshold: 3
