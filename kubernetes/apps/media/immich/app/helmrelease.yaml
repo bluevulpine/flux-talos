@@ -221,6 +221,11 @@ spec:
       tailscale:
         enabled: true
         className: tailscale
+        annotations:
+          # gatus-sidecar (--auto-ingress) would probe https://immich, a tailnet
+          # MagicDNS name cluster DNS cannot resolve, so the check could never
+          # pass. Immich is covered by the route check and "Immich (Pangolin)".
+          gatus.home-operations.com/enabled: "false"
         hosts:
           - host: immich
             paths:
