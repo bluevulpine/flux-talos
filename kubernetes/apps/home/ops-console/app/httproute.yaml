@@ -15,7 +15,7 @@ metadata:
     # OpsConsoleUnavailable (prometheusrule.yaml) still watches the Deployment.
     gatus.home-operations.com/endpoint: |
       group: home
-      url: https://ops.${SECRET_DOMAIN}/healthz
+      url: https://ops.derekjacobs.dev/healthz
       conditions:
         - "[STATUS] == 200"
         - "[BODY].ok == true"
