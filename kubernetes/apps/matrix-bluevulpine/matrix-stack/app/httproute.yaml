@@ -111,7 +111,7 @@ metadata:
       url: https://matrix.${SECRET_DOMAIN_BLOG}/_synapse/admin/v1/server_version
       conditions:
         - "[STATUS] == 200"
-        - "[BODY].server_version == pat(*.*)"
+        - "[BODY].server_version == pat(1.*)"
 spec:
   hostnames:
     - "matrix.${SECRET_DOMAIN_BLOG}"
