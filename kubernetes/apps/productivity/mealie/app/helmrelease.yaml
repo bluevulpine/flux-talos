@@ -95,6 +95,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: productivity
+            url: https://mealie.${SECRET_DOMAIN}/api/app/about
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].production == true"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Mealie"
           gethomepage.dev/group: "Productivity"

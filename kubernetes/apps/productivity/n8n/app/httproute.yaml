@@ -7,6 +7,10 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: productivity
+      url: https://n8n.${SECRET_DOMAIN}/healthz
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].status == ok"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "n8n"
     gethomepage.dev/group: "Productivity"

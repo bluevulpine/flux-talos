@@ -7,6 +7,10 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: database
+      url: https://influxdb.${SECRET_DOMAIN}/health
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].status == pass"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "InfluxDB"
     gethomepage.dev/group: "Database"

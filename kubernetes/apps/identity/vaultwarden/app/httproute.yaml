@@ -7,6 +7,9 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: identity
+      url: https://vaultwarden.${SECRET_DOMAIN}/alive
+      conditions:
+        - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Vaultwarden"
     gethomepage.dev/group: "Identity"

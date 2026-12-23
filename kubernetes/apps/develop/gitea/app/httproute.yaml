@@ -7,6 +7,10 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: develop
+      url: https://gitea.${SECRET_DOMAIN}/api/healthz
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].status == pass"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/group: Development
     gethomepage.dev/name: Gitea

@@ -105,6 +105,9 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: media
+            url: https://maintainerr.${SECRET_DOMAIN}/api/app/status
+            conditions:
+              - "[STATUS] == 200"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Maintainerr"
           gethomepage.dev/group: "Video"

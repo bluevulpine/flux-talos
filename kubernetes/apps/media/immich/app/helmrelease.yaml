@@ -185,6 +185,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: media
+            url: https://photos.${SECRET_DOMAIN}/api/server/ping
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].res == pong"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Immich"
           gethomepage.dev/group: "Photos"

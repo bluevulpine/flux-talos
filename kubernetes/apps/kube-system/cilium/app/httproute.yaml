@@ -7,6 +7,9 @@ metadata:
   annotations:
     gatus.home-operations.com/endpoint: |
       group: infrastructure
+      url: https://hubble.${SECRET_DOMAIN}/healthz
+      conditions:
+        - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/group: Network
     gethomepage.dev/name: Cilium

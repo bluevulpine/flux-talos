@@ -226,6 +226,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: productivity
+            url: https://karakeep.${SECRET_DOMAIN}/api/health
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].status == ok"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Karakeep"
           gethomepage.dev/group: "Productivity"

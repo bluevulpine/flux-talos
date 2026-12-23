@@ -96,6 +96,10 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |
             group: productivity
+            url: https://atuin.${SECRET_DOMAIN}/healthz
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].status == healthy"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Atuin"
           gethomepage.dev/group: "Productivity"
