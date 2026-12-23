@@ -245,3 +245,22 @@ spec:
     - action: replace
       targetLabel: job
       replacement: *name
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/scrapeconfig_v1alpha1.json
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: &name wingbits
+spec:
+  staticConfigs:
+    # The Wingbits client on the WB200 ADS-B station; no login needed. This is
+    # its wired address: it is also on Wi-Fi at 192.168.50.250, which is slower.
+    - targets:
+        - 192.168.50.186:8088
+      labels:
+        instance: wb200
+  metricsPath: /metrics
+  relabelings:
+    - action: replace
+      targetLabel: job
+      replacement: *name

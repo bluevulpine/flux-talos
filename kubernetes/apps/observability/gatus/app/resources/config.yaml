@@ -304,3 +304,20 @@ endpoints:
         description: web page stalled or unreachable; check Wi-Fi, then power-cycle Roof Flex port 2
         # 3 x 5m: rides out a reboot or a Wi-Fi roam. The default 5 would be 25m.
         failure-threshold: 3
+
+  # Wingbits WB200 (also HyFix hardware), by its wired address. Same stylesheet
+  # check as the GEODNET station, because its web page has hung the same way.
+  # Its Wingbits client is watched separately, by the wingbits Prometheus rules.
+  - name: Wingbits station
+    group: iot
+    url: "http://192.168.50.186/bootstrap.min.css"
+    interval: 5m
+    client:
+      timeout: 20s
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == pat(*Bootstrap v*)"
+    alerts:
+      - type: pushover
+        description: web page stalled or unreachable; reboot it from its web page, or power-cycle it
+        failure-threshold: 3

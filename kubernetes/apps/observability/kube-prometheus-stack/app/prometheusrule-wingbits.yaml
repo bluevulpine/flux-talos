@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+#
+# Wingbits WB200 ADS-B station, from the metrics its own client publishes.
+# Its HyFix web page can hang separately; gatus covers that.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: wingbits
+spec:
+  groups:
+    - name: wingbits.rules
+      rules:
+        - alert: WingbitsStationDown
+          annotations:
+            summary: >-
+              The Wingbits station has not answered on 192.168.50.186:8088 for 15
+              minutes. If its web page is up, reboot it there; otherwise
+              power-cycle it.
+          expr: up{job="wingbits"} == 0 or absent(up{job="wingbits"})
+          for: 15m
+          labels:
+            severity: warning
+        # The client reconnects by itself, often several times a day, so only a
+        # lasting disconnection counts.
+        - alert: WingbitsNotConnected
+          annotations:
+            summary: >-
+              The Wingbits station is running but has been disconnected from
+              Wingbits for 15 minutes, so its data is not being delivered.
+          expr: wingbits_nats_connected{job="wingbits"} == 0
+          for: 15m
+          labels:
+            severity: warning
+        # An hour in total, because overnight traffic here is light.
+        - alert: WingbitsNoAircraftMessages
+          annotations:
+            summary: >-
+              The Wingbits station has received no aircraft messages for about an
+              hour. Suspect the ADS-B antenna, its cable or the receiver.
+          expr: increase(wingbits_beast_received_total{job="wingbits"}[30m]) == 0
+          for: 30m
+          labels:
+            severity: warning

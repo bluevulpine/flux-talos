@@ -1,0 +1,70 @@
+---
+# Wingbits station alerts: each failure fires its own alert, and brief reconnects fire none.
+rule_files:
+  - ../../kubernetes/apps/observability/kube-prometheus-stack/app/prometheusrule-wingbits.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Healthy, with the client reconnecting for 5 minutes along the way.
+  - name: healthy with a brief reconnect
+    interval: 1m
+    input_series:
+      - series: up{job="wingbits", instance="wb200"}
+        values: 1x120
+      - series: wingbits_nats_connected{job="wingbits", instance="wb200"}
+        values: 1x59 0x4 1x60
+      - series: wingbits_beast_received_total{job="wingbits", instance="wb200"}
+        values: 0+100x120
+    promql_expr_test:
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 64m
+        exp_samples: []
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 110m
+        exp_samples: []
+
+  - name: disconnected
+    interval: 1m
+    input_series:
+      - series: up{job="wingbits", instance="wb200"}
+        values: 1x120
+      - series: wingbits_nats_connected{job="wingbits", instance="wb200"}
+        values: 0x120
+      - series: wingbits_beast_received_total{job="wingbits", instance="wb200"}
+        values: 0+100x120
+    promql_expr_test:
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 40m
+        exp_samples:
+          - labels: ALERTS{alertname="WingbitsNotConnected", alertstate="firing", instance="wb200", job="wingbits", severity="warning"}
+            value: 1
+
+  - name: antenna failed
+    interval: 1m
+    input_series:
+      - series: up{job="wingbits", instance="wb200"}
+        values: 1x120
+      - series: wingbits_nats_connected{job="wingbits", instance="wb200"}
+        values: 1x120
+      - series: wingbits_beast_received_total{job="wingbits", instance="wb200"}
+        values: 5000x120
+    promql_expr_test:
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 90m
+        exp_samples:
+          - labels: ALERTS{alertname="WingbitsNoAircraftMessages", alertstate="firing", instance="wb200", job="wingbits", severity="warning"}
+            value: 1
+
+  # Hung or powered off: the scrape fails and every other series goes stale.
+  - name: station down
+    interval: 1m
+    input_series:
+      - series: up{job="wingbits", instance="wb200"}
+        values: 0x120
+    promql_expr_test:
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 40m
+        exp_samples:
+          - labels: ALERTS{alertname="WingbitsStationDown", alertstate="firing", instance="wb200", job="wingbits", severity="warning"}
+            value: 1
