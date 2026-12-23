@@ -5,8 +5,17 @@ kind: HTTPRoute
 metadata:
   name: hermes
   annotations:
+    # Probe the Webapp's unauthenticated liveness endpoint, not "/": "/" 302s
+    # into the Authentik login, so each probe started an OIDC sign-in
+    # (login_start in logs/dashboard-auth.log, ~2/min) and passed on
+    # Authentik's 200, not Hermes'. /api/health is on Hermes' public
+    # allowlist for uptime probes and never touches the auth gate.
     gatus.home-operations.com/endpoint: |
       group: ai
+      path: /api/health
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].ok == true"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Hermes"
     gethomepage.dev/group: "AI"
