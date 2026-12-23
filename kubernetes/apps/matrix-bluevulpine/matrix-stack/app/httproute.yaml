@@ -103,6 +103,15 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: bluevulpine-matrix-synapse-lan
+  annotations:
+    # Bare /_synapse is a 404 in Synapse; server_version is the one unauthenticated
+    # admin-API path, so this proves the LAN-only route reaches Synapse.
+    gatus.home-operations.com/endpoint: |
+      group: matrix-bluevulpine
+      url: https://matrix.${SECRET_DOMAIN_BLOG}/_synapse/admin/v1/server_version
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].server_version == pat(*.*)"
 spec:
   hostnames:
     - "matrix.${SECRET_DOMAIN_BLOG}"
@@ -204,6 +213,14 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: bluevulpine-matrix-well-known
+  annotations:
+    # Bare /.well-known/matrix serves nothing; probe the client discovery file.
+    gatus.home-operations.com/endpoint: |
+      group: matrix-bluevulpine
+      url: https://${SECRET_DOMAIN_BLOG}/.well-known/matrix/client
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY] == pat(*m.homeserver*)"
 spec:
   hostnames:
     - "${SECRET_DOMAIN_BLOG}"
