@@ -5,8 +5,14 @@ kind: HTTPRoute
 metadata:
   name: grafana
   annotations:
+    # Probe the Service, not the public URL: Authentik forward-auth fronts the
+    # route, so a public probe goes green on Authentik's login page.
     gatus.home-operations.com/endpoint: |
       group: observability
+      url: http://grafana.observability.svc.cluster.local:80/api/health
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].database == ok"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/icon: grafana.png
     gethomepage.dev/name: Grafana

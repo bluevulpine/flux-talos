@@ -13,8 +13,13 @@ metadata:
     gethomepage.dev/group: Storage
     gethomepage.dev/name: Storj (vault)
     gethomepage.dev/icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/storj.svg
+    # Probe the Service, not the public URL: Authentik forward-auth fronts the
+    # route, so a public probe goes green on Authentik's login page.
     gatus.home-operations.com/endpoint: |
       group: storage
+      url: http://storj.network.svc.cluster.local:80/
+      conditions:
+        - "[STATUS] == 200"
 spec:
   # storj-vault names the node by host now that pinas runs a second one
   # (storj-pinas); the bare storj name stays as an alias for old bookmarks.

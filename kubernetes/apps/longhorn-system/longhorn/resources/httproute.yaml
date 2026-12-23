@@ -5,8 +5,13 @@ kind: HTTPRoute
 metadata:
   name: longhorn
   annotations:
+    # Probe the Service, not the public URL: Authentik forward-auth fronts the
+    # route, so a public probe goes green on Authentik's login page.
     gatus.home-operations.com/endpoint: |
       group: infrastructure
+      url: http://longhorn-frontend.longhorn-system.svc.cluster.local:80/v1
+      conditions:
+        - "[STATUS] == 200"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Longhorn"
     gethomepage.dev/group: "Infrastructure"

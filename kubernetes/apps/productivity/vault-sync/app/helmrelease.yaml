@@ -172,8 +172,14 @@ spec:
     route:
       app:
         annotations:
+          # Probe the Service, not the public URL: Authentik forward-auth fronts the
+          # route, so a public probe goes green on Authentik's login page.
           gatus.home-operations.com/endpoint: |
             group: productivity
+            url: http://vault-sync.productivity.svc.cluster.local:8384/rest/noauth/health
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].status == OK"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/group: Productivity
           gethomepage.dev/name: Vault Sync

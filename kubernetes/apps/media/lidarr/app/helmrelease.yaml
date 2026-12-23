@@ -106,8 +106,14 @@ spec:
     route:
       app:
         annotations:
+          # Probe the Service, not the public URL: Authentik forward-auth fronts the
+          # route, so a public probe goes green on Authentik's login page.
           gatus.home-operations.com/endpoint: |
             group: media
+            url: http://lidarr.media.svc.cluster.local:8686/ping
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].status == OK"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Lidarr"
           gethomepage.dev/group: "Downloads"
