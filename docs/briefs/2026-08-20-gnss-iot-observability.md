@@ -110,6 +110,10 @@ an auto-power-cycler firing on a false positive is worse than the outage.
 
 ## chronos: scrape gpsd
 
+> **Built 2026-12-23:** see `docs/runbooks/chronos-gps-metrics.md`. One correction to the text
+> below: the `node_timex_pps_*` metrics read zero, because chrony takes the PPS signal itself.
+> GEODNET and Wingbits are still open.
+
 `chronos` is the cluster's **time source** — every Talos node syncs to
 `chronos.funb.us`. GPS health here is time health, and etcd is sensitive to clock
 behaviour.

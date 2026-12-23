@@ -1,0 +1,67 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+#
+# GPS and clock health on chronos, the time source every Talos node syncs to.
+# The metrics come from scripts/chronos/gpsd-metrics.py, which writes into
+# node_exporter's textfile directory every 30 seconds.
+# See docs/runbooks/chronos-gps-metrics.md
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: chronos-gps
+spec:
+  groups:
+    - name: chronos-gps.rules
+      rules:
+        - alert: ChronosGpsNoFix
+          annotations:
+            summary: >-
+              chronos has had no 3D GPS fix for 10 minutes. Check the roof antenna
+              and its cable. See docs/runbooks/chronos-gps-metrics.md
+          expr: gpsd_fix_mode{instance="chronos"} < 3
+          for: 10m
+          labels:
+            severity: warning
+        # The early sign of a failing antenna: reception fades before the fix goes.
+        - alert: ChronosGpsFewSatellites
+          annotations:
+            summary: >-
+              chronos is using only {{ $value }} GPS satellites (normally about 10).
+              Suspect the antenna, its cable, or snow and ice.
+              See docs/runbooks/chronos-gps-metrics.md
+          expr: gpsd_satellites_used{instance="chronos"} < 5
+          for: 15m
+          labels:
+            severity: warning
+        # chrony falls back to internet servers, so time stays roughly right and
+        # nothing else would report the loss of GPS.
+        - alert: ChronosNotUsingGps
+          annotations:
+            summary: >-
+              chrony on chronos has not been following GPS for 10 minutes, so the
+              cluster's time comes from a fallback source.
+              See docs/runbooks/chronos-gps-metrics.md
+          expr: |
+            chrony_stratum{instance="chronos"}
+            unless on (instance)
+            chrony_reference_info{instance="chronos", source="GPS"}
+          for: 10m
+          labels:
+            severity: warning
+        # node_exporter keeps serving the last file if the collector stops, so the
+        # other alerts would go on seeing healthy values. The file's age shows it.
+        - alert: ChronosGpsMetricsStale
+          annotations:
+            summary: >-
+              GPS readings from chronos are missing or more than 5 minutes old, so
+              the other chronos GPS alerts cannot be trusted.
+              See docs/runbooks/chronos-gps-metrics.md
+          expr: |
+            absent(gpsd_up{instance="chronos"} == 1)
+            or
+            (time() - node_textfile_mtime_seconds{instance="chronos", file="/run/node_exporter/gpsd.prom"} > 300)
+          for: 5m
+          labels:
+            # absent() of a comparison returns no labels, so name the host here.
+            instance: chronos
+            severity: warning
