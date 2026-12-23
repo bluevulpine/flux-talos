@@ -106,9 +106,15 @@ metadata:
   annotations:
     # Bare /_synapse is a 404 in Synapse; server_version is the one unauthenticated
     # admin-API path, so this proves the LAN-only route reaches Synapse.
+    # In-cluster DNS answers bluevulpine.net PUBLICLY (coredns helmrelease, the
+    # bluevulpine.net. zone block), so without a resolver override this probe
+    # goes out via Pangolin, which 404s /_synapse/admin by design. Ask UniFi
+    # (the LAN split horizon, 172.16.8.2) so the check tests this internal route.
     gatus.home-operations.com/endpoint: |
       group: matrix-bluevulpine
       url: https://matrix.${SECRET_DOMAIN_BLOG}/_synapse/admin/v1/server_version
+      client:
+        dns-resolver: tcp://10.0.10.1:53
       conditions:
         - "[STATUS] == 200"
         - "[BODY].server_version == pat(1.*)"
