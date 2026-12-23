@@ -31,8 +31,10 @@ sky, better antenna. It is read here, not by a cluster exporter, because that pa
 coordinates. Each receiver has its own reference, so the graphs compare how much each one wanders,
 not which is right.
 
-Use the median of at least an hour of 3D fixes. Without the file, everything except the two drift
-metrics still works.
+Drift is written only during a 3D fix. For the reference, use the median of a day or more of 3D
+fixes on chronos: on 2026-12-23 its altitude moved about 10 m within half an hour of a one-hour
+recording. An hour is enough for the Wingbits station, which stayed within about 1 m. Without the
+file, everything except the drift and Wingbits metrics still works.
 
 ## Install or update
 

@@ -9,9 +9,12 @@ reference fix is written; the reference stays in a root-owned file on the host.
 
 Usage: gpsd-metrics.py [OUTPUT.prom]   (no argument prints to stdout)
 """
-import json, math, os, socket, subprocess, sys, time, urllib.request
+import http.client, json, math, os, socket, subprocess, sys, time, urllib.request
 
 CONF = os.environ.get("GPSD_METRICS_CONF", "/etc/gpsd-metrics.json")
+# What malformed input can raise. The file is written once, at the end, so an uncaught
+# error in one section would lose the metrics of all of them.
+BAD_INPUT = (OSError, ValueError, KeyError, TypeError, AttributeError, http.client.HTTPException)
 out = []
 
 
@@ -75,9 +78,12 @@ if tpv:
     metric("gpsd_position_error_metres", "Estimated position error.",
            [('{axis="horizontal"}', tpv.get("eph")), ('{axis="vertical"}', tpv.get("epv"))])
     if tpv.get("mode", 0) == 3 and "lat" in conf:
-        dist, dalt = offsets(tpv["lat"], tpv["lon"], tpv["altMSL"], conf)
-        metric("gpsd_position_offset_metres", "Horizontal distance from the reference fix.", [("", dist)])
-        metric("gpsd_altitude_offset_metres", "Altitude minus the reference altitude.", [("", dalt)])
+        try:
+            dist, dalt = offsets(tpv["lat"], tpv["lon"], tpv["altMSL"], conf)
+            metric("gpsd_position_offset_metres", "Horizontal distance from the reference fix.", [("", dist)])
+            metric("gpsd_altitude_offset_metres", "Altitude minus the reference altitude.", [("", dalt)])
+        except BAD_INPUT as e:
+            print(f"gpsd offset: {type(e).__name__}", file=sys.stderr)
 
 if sky:
     sats = sky["satellites"]
@@ -107,20 +113,24 @@ if wb:
     gps = {}
     try:
         with urllib.request.urlopen(wb["url"], timeout=5) as r:
-            gps = json.load(r)["gps"]
-    except (OSError, ValueError, KeyError) as e:
+            gps = dict(json.load(r)["gps"])
+    except BAD_INPUT as e:
         print(f"wingbits: {type(e).__name__}", file=sys.stderr)
     metric("wingbits_gps_up", "1 when the Wingbits station returned GPS data.", [("", int(bool(gps)))])
     # A hung GPS would repeat its last fix, so publish positions only while they are fresh.
-    fresh = gps.get("hasFix") and gps.get("age", 999) < 30
+    age = gps.get("age")
+    fresh = gps.get("hasFix") and isinstance(age, (int, float)) and age < 30
     metric("wingbits_gps_fix", "1 when the station has a current fix.", [("", int(bool(fresh)))])
     if fresh:
         metric("wingbits_gps_satellites", "Satellites the station reports.", [("", gps.get("satellites"))])
         metric("wingbits_gps_quality", "NMEA fix quality: 1 GPS, 2 DGPS, 4 RTK fixed.", [("", gps.get("quality"))])
         if "lat" in wb:
-            dist, dalt = offsets(gps["latitude"], gps["longitude"], gps["altitude"], wb)
-            metric("wingbits_gps_position_offset_metres", "Horizontal distance from its own reference fix.", [("", dist)])
-            metric("wingbits_gps_altitude_offset_metres", "Altitude minus its own reference altitude.", [("", dalt)])
+            try:
+                dist, dalt = offsets(gps["latitude"], gps["longitude"], gps["altitude"], wb)
+                metric("wingbits_gps_position_offset_metres", "Horizontal distance from its own reference fix.", [("", dist)])
+                metric("wingbits_gps_altitude_offset_metres", "Altitude minus its own reference altitude.", [("", dalt)])
+            except BAD_INPUT as e:
+                print(f"wingbits offset: {type(e).__name__}", file=sys.stderr)
 
 text = "\n".join(out) + "\n"
 if len(sys.argv) > 1:
