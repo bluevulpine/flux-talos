@@ -27,6 +27,19 @@ spec:
         - ports:
             - port: "8477"
               protocol: TCP
+    # Gatus's health probe of /api/status. The route sits behind Authentik, so
+    # a probe through the gateway only ever saw the login page. This admits
+    # the whole port to the gatus pod (L4, no login): an L7 rule could pin it
+    # to GET /api/status, but would route all 8477 traffic through Cilium's
+    # Envoy, a first for this repo.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "8477"
+              protocol: TCP
     # Home Assistant (HAOS, on VLAN 30 since 2026-11-11). Arrives via the LoadBalancer with its
     # source IP intact (Cilium DSR).
     - fromCIDR:

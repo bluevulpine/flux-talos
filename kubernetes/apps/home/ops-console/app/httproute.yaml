@@ -9,9 +9,16 @@ kind: HTTPRoute
 metadata:
   name: ops-console
   annotations:
-    # No gatus annotation on purpose: unauthenticated requests are redirected to the
-    # Authentik login, so a probe would stay green with the app dead. OpsConsoleUnavailable
-    # (prometheusrule.yaml) watches the Deployment instead.
+    # gatus-sidecar probes every route, so without this it fetched / and went green on
+    # the redirect to the login page. /healthz is the app's own unauthenticated health
+    # check (also the kubelet probe) and answers {"ok":true} through the gateway.
+    # OpsConsoleUnavailable (prometheusrule.yaml) still watches the Deployment.
+    gatus.home-operations.com/endpoint: |
+      group: home
+      url: https://ops.${SECRET_DOMAIN}/healthz
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].ok == true"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Ops Console"
     gethomepage.dev/group: "Home"

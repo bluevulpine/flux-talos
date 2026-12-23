@@ -127,6 +127,14 @@ spec:
     route:
       app:
         annotations:
+          # Forward auth redirects every public path to Authentik, so Gatus
+          # probes the Service directly (admitted in ciliumnetworkpolicy.yaml).
+          # /api/status is the kubelet probe path.
+          gatus.home-operations.com/endpoint: |
+            group: home
+            url: http://yardstick.home.svc.cluster.local:8477/api/status
+            conditions:
+              - "[STATUS] == 200"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Yardstick"
           gethomepage.dev/group: "Home"
