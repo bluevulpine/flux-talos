@@ -13,8 +13,14 @@ metadata:
     gethomepage.dev/group: Storage
     gethomepage.dev/name: Syncthing (pinas)
     gethomepage.dev/icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/syncthing.svg
+    # Probe the Service, not the public URL: Authentik forward-auth fronts the
+    # route, so a public probe goes green on Authentik's login page.
     gatus.home-operations.com/endpoint: |
       group: storage
+      url: http://syncthing-pinas.network.svc.cluster.local:80/rest/noauth/health
+      conditions:
+        - "[STATUS] == 200"
+        - "[BODY].status == OK"
 spec:
   hostnames:
     - "syncthing-pinas.derekjacobs.dev"

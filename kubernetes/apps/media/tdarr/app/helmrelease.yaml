@@ -86,8 +86,14 @@ spec:
     route:
       app:
         annotations:
+          # Probe the Service, not the public URL: Authentik forward-auth fronts the
+          # route, so a public probe goes green on Authentik's login page.
           gatus.home-operations.com/endpoint: |
             group: media
+            url: http://tdarr.media.svc.cluster.local:8265/api/v2/status
+            conditions:
+              - "[STATUS] == 200"
+              - "[BODY].status == good"
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: "Tdarr"
           gethomepage.dev/group: "Downloads"
