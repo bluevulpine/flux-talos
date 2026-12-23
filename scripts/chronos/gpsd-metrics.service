@@ -1,0 +1,9 @@
+[Unit]
+Description=Write gpsd and chrony metrics for node_exporter
+ConditionPathExists=/run/node_exporter
+
+[Service]
+Type=oneshot
+User=node_exporter
+ExecStart=/usr/local/bin/gpsd-metrics /run/node_exporter/gpsd.prom
+TimeoutStartSec=25

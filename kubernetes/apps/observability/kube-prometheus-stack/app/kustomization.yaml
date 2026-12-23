@@ -7,6 +7,7 @@ resources:
   - ./ocirepository.yaml
 
   - ./prometheusrule.yaml
+  - ./prometheusrule-chronos.yaml
   - ./prometheusrule-spark-llm.yaml
   - ./scrapeconfig.yaml
   - ./alertmanagerconfig.yaml
@@ -19,6 +20,11 @@ configMapGenerator:
   - name: garage-dashboard
     files:
       - garage-dashboard.json
+  # GPS reception and clock health on chronos, from scripts/chronos/ via its
+  # node_exporter textfile directory.
+  - name: chronos-gps-dashboard
+    files:
+      - chronos-gps-dashboard.json
   # DGX Spark LLM usage & payback: reads the spark-llm recording rules and the
   # vllm-spark scrape (both in this app).
   - name: spark-llm-dashboard
