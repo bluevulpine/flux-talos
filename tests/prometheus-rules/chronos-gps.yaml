@@ -22,10 +22,14 @@ tests:
       - series: node_textfile_mtime_seconds{instance="chronos", file="/run/node_exporter/gpsd.prom"}
         values: 0+60x60
     alert_rule_test:
-      - {eval_time: 40m, alertname: ChronosGpsNoFix}
-      - {eval_time: 40m, alertname: ChronosGpsFewSatellites}
-      - {eval_time: 40m, alertname: ChronosNotUsingGps}
-      - {eval_time: 40m, alertname: ChronosGpsMetricsStale,}
+      - eval_time: 40m
+        alertname: ChronosGpsNoFix
+      - eval_time: 40m
+        alertname: ChronosGpsFewSatellites
+      - eval_time: 40m
+        alertname: ChronosNotUsingGps
+      - eval_time: 40m
+        alertname: ChronosGpsMetricsStale
 
   # A short dip must not page: 4 satellites for 10 minutes, no fix for 5.
   - name: short dips
@@ -40,8 +44,10 @@ tests:
       - series: node_textfile_mtime_seconds{instance="chronos", file="/run/node_exporter/gpsd.prom"}
         values: 0+60x60
     alert_rule_test:
-      - {eval_time: 39m, alertname: ChronosGpsNoFix}
-      - {eval_time: 39m, alertname: ChronosGpsFewSatellites,}
+      - eval_time: 39m
+        alertname: ChronosGpsNoFix
+      - eval_time: 39m
+        alertname: ChronosGpsFewSatellites
 
   # Antenna failed: no fix, few satellites, chrony on an internet server.
   - name: antenna failed
@@ -76,6 +82,10 @@ tests:
         values: 1x60
       - series: gpsd_fix_mode{instance="chronos"}
         values: 3x60
+      - series: chrony_stratum{instance="chronos"}
+        values: 1x60
+      - series: chrony_reference_info{instance="chronos", source="GPS"}
+        values: 1x60
       - series: node_textfile_mtime_seconds{instance="chronos", file="/run/node_exporter/gpsd.prom"}
         values: 0x60
     promql_expr_test:
@@ -83,6 +93,25 @@ tests:
         eval_time: 40m
         exp_samples:
           - labels: ALERTS{alertname="ChronosGpsMetricsStale", alertstate="firing", file="/run/node_exporter/gpsd.prom", instance="chronos", severity="warning"}
+            value: 1
+
+  # chronyd down: GPS is fine and the file is fresh, but there are no chrony metrics.
+  - name: chronyd down
+    interval: 1m
+    input_series:
+      - series: gpsd_up{instance="chronos"}
+        values: 1x60
+      - series: gpsd_fix_mode{instance="chronos"}
+        values: 3x60
+      - series: gpsd_satellites_used{instance="chronos"}
+        values: 10x60
+      - series: node_textfile_mtime_seconds{instance="chronos", file="/run/node_exporter/gpsd.prom"}
+        values: 0+60x60
+    promql_expr_test:
+      - expr: ALERTS{alertstate="firing"}
+        eval_time: 40m
+        exp_samples:
+          - labels: ALERTS{alertname="ChronosNotUsingGps", alertstate="firing", instance="chronos", severity="warning"}
             value: 1
 
   # gpsd down (the collector writes gpsd_up 0), and chronos gone altogether.

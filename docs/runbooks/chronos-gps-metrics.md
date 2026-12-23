@@ -43,7 +43,7 @@ Run `gpsd-metrics` with no argument to print the metrics without writing anythin
 |---|---|
 | `ChronosGpsFewSatellites` | Signal strength on the dashboard. A slow decline suggests the antenna or cable; a sudden one, snow, ice or an obstruction |
 | `ChronosGpsNoFix` | `ssh root@chronos.funb.us cgps`, then the antenna and cable |
-| `ChronosNotUsingGps` | `chronyc sources`: `#* GPS` is normal. If the fix is good, the PPS signal is the suspect |
+| `ChronosNotUsingGps` | `systemctl status chronyd` first; if it is down, the nodes have no time server. Then `chronyc sources`: `#* GPS` is normal. If the fix is good, the PPS signal is the suspect |
 | `ChronosGpsMetricsStale` | Is chronos up? Then `systemctl status gpsd gpsd-metrics.timer` and `journalctl -u gpsd-metrics` |
 
 While GPS is out, chrony falls back to internet servers, so time stays usable but less exact.

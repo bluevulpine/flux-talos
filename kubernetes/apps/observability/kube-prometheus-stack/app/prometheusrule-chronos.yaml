@@ -35,16 +35,22 @@ spec:
             severity: warning
         # chrony falls back to internet servers, so time stays roughly right and
         # nothing else would report the loss of GPS.
+        # The second branch is chronyd being down: the collector then writes no chrony
+        # metrics. It needs gpsd_up so that a dead chronos raises only the stale alert.
         - alert: ChronosNotUsingGps
           annotations:
             summary: >-
-              chrony on chronos has not been following GPS for 10 minutes, so the
-              cluster's time comes from a fallback source.
+              chrony on chronos has not been following GPS for 10 minutes. It is on a
+              fallback source, or has stopped and is serving no time at all.
               See docs/runbooks/chronos-gps-metrics.md
           expr: |
-            chrony_stratum{instance="chronos"}
-            unless on (instance)
-            chrony_reference_info{instance="chronos", source="GPS"}
+            (
+              chrony_stratum{instance="chronos"}
+              unless on (instance)
+              chrony_reference_info{instance="chronos", source="GPS"}
+            )
+            or
+            (absent(chrony_stratum{instance="chronos"}) and on () gpsd_up{instance="chronos"} == 1)
           for: 10m
           labels:
             severity: warning

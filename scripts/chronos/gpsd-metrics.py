@@ -21,7 +21,7 @@ def metric(name, help_, samples):
 
 
 def read_gpsd(seconds=8):
-    """Return the newest TPV, and the newest SKY that lists satellites."""
+    """Return the newest TPV, and the newest SKY with a satellite list (some carry only DOP)."""
     tpv = sky = None
     end = time.monotonic() + seconds
     with socket.create_connection(("127.0.0.1", 2947), timeout=3) as s:
@@ -40,7 +40,7 @@ def read_gpsd(seconds=8):
                     continue
                 if m.get("class") == "TPV":
                     tpv = m
-                elif m.get("class") == "SKY" and m.get("satellites"):
+                elif m.get("class") == "SKY" and "satellites" in m:  # empty list = none in view
                     sky = m
     return tpv, sky
 
