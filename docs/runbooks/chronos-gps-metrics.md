@@ -17,11 +17,24 @@ collector writes only the distance from a reference fix. The reference is in
 `/etc/gpsd-metrics.json` on chronos (`root:node_exporter`, 0640) and must not be committed:
 
 ```json
-{"lat": 0.0, "lon": 0.0, "altMSL": 0.0}
+{
+  "lat": 0.0, "lon": 0.0, "altMSL": 0.0,
+  "wingbits": {
+    "url": "http://192.168.50.186:8088/device/status",
+    "lat": 0.0, "lon": 0.0, "altMSL": 0.0
+  }
+}
 ```
 
-Use the median of at least an hour of 3D fixes. Without the file, everything except the two drift
-metrics still works.
+`wingbits` is optional. It adds the Wingbits station's GPS (`wingbits_gps_*`) as a comparison: same
+sky, better antenna. It is read here, not by a cluster exporter, because that page returns raw
+coordinates. Each receiver has its own reference, so the graphs compare how much each one wanders,
+not which is right.
+
+Drift is written only during a 3D fix. For the reference, use the median of a day or more of 3D
+fixes on chronos: on 2026-12-23 its altitude moved about 10 m within half an hour of a one-hour
+recording. An hour is enough for the Wingbits station, which stayed within about 1 m. Without the
+file, everything except the drift and Wingbits metrics still works.
 
 ## Install or update
 
