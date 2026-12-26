@@ -40,7 +40,7 @@ spec:
       # amd64 and arm64. Needs PyPI reachable when the pod starts.
       initContainers:
         - name: deps
-          image: docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+          image: docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
           command:
             - pip
             - install
@@ -65,7 +65,7 @@ spec:
             - {name: tmp, mountPath: /tmp}
       containers:
         - name: converter
-          image: docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+          image: docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
           # Not -I: isolated mode ignores PYTHONPATH, which is how /deps is found.
           command:
             - "python3"
