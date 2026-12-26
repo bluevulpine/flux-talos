@@ -26,7 +26,7 @@ spec:
             # Virtual Node (port 4404).
             image:
               repository: ghcr.io/yeraze/meshmonitor
-              tag: 4.18.3@sha256:cbd3c19557934838520210b1f363188c0da4e0afbb56637729847928a6aa075e
+              tag: 4.18.4@sha256:3980abb268e8b5edf147a0903a259431263b6980cbbaaa3854e2f31480481e9c
             env:
               TZ: "${TIMEZONE}"
               # First boot only: these seed the "Default" source and its Virtual
