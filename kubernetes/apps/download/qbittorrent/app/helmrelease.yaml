@@ -114,7 +114,7 @@ spec:
             image:
               repository: ghcr.io/qdm12/gluetun
               # renovate: datasource=docker depName=ghcr.io/qdm12/gluetun
-              tag: v3.41.3
+              tag: v3.41.4
             envFrom:
               - secretRef:
                   name: qbittorrent-secret
