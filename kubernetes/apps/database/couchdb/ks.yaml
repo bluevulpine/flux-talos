@@ -33,7 +33,7 @@ spec:
       APP: *app
       NS: database
       GATUS_SUBDOMAIN: couchdb
-      CLAIM_CAPACITY: 5Gi
+      CLAIM_CAPACITY: 15Gi
       # 2 replicas: the Obsidian LiveSync database lives only on this volume between
       # the 6-hourly kopiur snapshots.
       CLAIM_STORAGECLASS: longhorn-2-replica
