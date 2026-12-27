@@ -1,0 +1,34 @@
+---
+# Scratch space on the brokkr nodes' data-1 partition (~900 GB each, on the
+# AirDisk, idle since Longhorn left it in #2136-#2141).
+#
+# WHY not openebs-hostpath: its basePath is on /var, the 100 GiB system
+# partition that also holds images and logs. Bulk scratch data there puts the
+# whole node into DiskPressure (2026-12-27, Plex transcodes on brokkr03).
+#
+# Scratch only: the data lives on one node with no replica or backup, and the
+# requested size is NOT enforced. The AirDisk is also slow under load (that is
+# why Longhorn left), so no databases.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: openebs-scratch-data-1
+  annotations:
+    openebs.io/cas-type: local
+    cas.openebs.io/config: |
+      - name: StorageType
+        value: "hostpath"
+      - name: BasePath
+        value: "/var/mnt/data-1/openebs"
+provisioner: openebs.io/local
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+# Only the brokkr nodes have data-1. Elsewhere the path would be created on the
+# system disk, which is the problem this class exists to avoid.
+allowedTopologies:
+  - matchLabelExpressions:
+      - key: kubernetes.io/hostname
+        values:
+          - brokkr01
+          - brokkr02
+          - brokkr03

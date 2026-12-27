@@ -332,8 +332,17 @@ spec:
           - path: /config/Library/Application Support/Plex Media Server/Logs
       tmp:
         type: emptyDir
+      # Not an emptyDir: that lives on the node's 100 GiB system partition, and
+      # Plex's HLS segments pile up there for as long as a film plays. On
+      # 2026-12-27 one film wrote ~50 GB in 85 minutes, put brokkr03 into DiskPressure and got
+      # Plex evicted mid-stream. An emptyDir sizeLimit would only evict it
+      # sooner. This volume is on data-1 instead, created with the pod and
+      # deleted with it. The size is a label, not a limit.
       transcode:
-        type: emptyDir
+        type: ephemeral
+        accessMode: ReadWriteOnce
+        storageClass: openebs-scratch-data-1
+        size: 200Gi
       # Tuned NFS mounts (nconnect/noatime/1M rsize+wsize) via dedicated PV/PVC —
       # see media-nfs.yaml. Replaces the inline `type: nfs` volume, which could
       # not carry mountOptions.
