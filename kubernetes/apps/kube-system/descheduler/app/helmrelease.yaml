@@ -23,6 +23,13 @@ spec:
     kind: Deployment
     deschedulerPolicyAPIVersion: descheduler/v1alpha2
     deschedulerPolicy:
+      # Caps per cycle (every 5 min), summed over all strategies. Unlimited by
+      # default: on 2026-12-27 one DiskPressure node was emptied, then judged
+      # underutilized, and the next cycle evicted 73 pods to refill it. The node
+      # that took most of the first wave hit DiskPressure as well. A few per
+      # cycle still converges, and lets usage catch up in between.
+      maxNoOfPodsToEvictPerNode: 5
+      maxNoOfPodsToEvictTotal: 10
       profiles:
         - name: Default
           pluginConfig:
