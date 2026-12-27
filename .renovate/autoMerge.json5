@@ -40,6 +40,20 @@
       ignoreTests: false,
     },
     {
+      // The cluster ESPHome is only a build server for the Device Builder add-on on
+      // the HA Pi: a bump rebuilds caches but never flashes a device. The 14 bumps
+      // from 2026-07 to 2026-12 waited up to 10 days for a hand merge. Majors too: versions
+      // are year.month, so every January is a "major". A breaking config change
+      // shows up at the next compile, not at the merge.
+      description: "Auto-merge ESPHome build server releases",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/esphome/esphome"],
+      matchUpdateTypes: ["major", "minor", "patch", "digest"],
+      automerge: true,
+      automergeType: "pr",
+      ignoreTests: false,
+    },
+    {
       description: "Auto-merge OCI Charts",
       matchDatasources: ["docker"],
       automerge: true,
