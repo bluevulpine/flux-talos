@@ -27,3 +27,37 @@ spec:
   resources:
     requests:
       storage: 1Gi
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.36.2-standalone-strict/persistentvolumeclaim-v1.json
+# Shadow copy of the vault for the one-week livesync-bridge trial. The bridge
+# writes here instead of the Syncthing replica, so a misbehaving bridge cannot
+# touch the live vault. The vault is ~830 MiB without .git and .obsidian
+# (measured 2026-12-26), so 5Gi leaves headroom. Disposable: deleted after the
+# trial, or repointed at vault-sync-data on cutover.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vault-sync-bridge-shadow
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-2-replica
+  resources:
+    requests:
+      storage: 5Gi
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.36.2-standalone-strict/persistentvolumeclaim-v1.json
+# The bridge's Deno localStorage (/deno-dir/location_data): its own record of
+# what it last synced, so it can tell offline edits from deletions after a
+# restart. Losing it forces a full rescan, not data loss.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vault-sync-bridge-state
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-2-replica
+  resources:
+    requests:
+      storage: 1Gi
