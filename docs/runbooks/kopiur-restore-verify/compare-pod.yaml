@@ -18,7 +18,7 @@ spec:
   nodeName: brokkr01
   containers:
     - name: compare
-      image: ghcr.io/linuxserver/calibre-web@sha256:39dd1ddce2d6f680abeaa5377c734fb0c13b3632778eeca4a37e94806c5d8f3a
+      image: ghcr.io/linuxserver/calibre-web@sha256:60711b15da963d6eba6484bff4cf5fc8a651b18ed57a88164567768b5aa815e5
       command:
         - /usr/bin/bash
         - -c
