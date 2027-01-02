@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hdhr-case-proxy
+spec:
+  description: >-
+    This proxy passes every path and request header through to Sportarr, and
+    Sportarr trusts sign-in headers from it (see the sportarr policy in ../app).
+    An open proxy would therefore let any pod sign in to Sportarr as anyone.
+    Only Plex uses it. INGRESS ONLY, so egress to Sportarr and DNS is untouched;
+    the kubelet's /healthz probes come from the node, which Cilium exempts.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hdhr-case-proxy
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: plex
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

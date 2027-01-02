@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: sportarr
+spec:
+  description: >-
+    Sportarr trusts a sign-in header (External authentication) from any address
+    in its Trusted proxies list. The gateway's pod IPs change, so that list has
+    to be the whole pod CIDR, and this policy is what stops any other pod from
+    sending the header (GHSA-f7v2-69m6-3wwp). Every source below is therefore
+    trusted to sign in as anyone: do not widen it casually.
+    INGRESS ONLY: an egress section, even an empty one, would put the pod into
+    default-deny for egress and cut Postgres, indexers and download clients.
+    Kubelet probes come from the node, which Cilium's allow-localhost default
+    exempts, as it does hostNetwork pods on the same node. Recovery if this
+    blocks something it should not: revert this file alone.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: sportarr
+      app.kubernetes.io/controller: sportarr
+  ingress:
+    - fromEndpoints:
+        # The internal Gateway's Envoy pods: the UI, behind Authentik.
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: internal
+        # Plex's HDHomeRun tuner goes through this proxy.
+        - matchLabels:
+            io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: hdhr-case-proxy
+        # Indexer sync (Settings > Apps in Prowlarr, set in its UI, not in git).
+        - matchLabels:
+            io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: prowlarr
+        # The /ping health check on the route's gatus annotation.
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "1867"
+              protocol: TCP
