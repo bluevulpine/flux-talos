@@ -135,6 +135,38 @@ spec:
           for: 12h
           labels:
             severity: warning
+        # A run that never ends. Twice (2026-10-16, 2026-12-17) a mover sat on
+        # one request that Garage on pinas stopped answering while pinas's disks
+        # (USB 2 ProBox) were starved. The mover has no request timeout, so only
+        # kopiur's 48h Job deadline ended the 12-17 run, and the next two daily
+        # runs never started. KubeJobNotCompleted does catch it, but at 12h and
+        # without saying what to do; restarting Garage freed the 10-16 run in
+        # 30 s. Normal runs take 51-160 min (12-09..12-22), so 6h is well clear
+        # of a slow but healthy run. The start-time `and` limits this to Jobs
+        # still active: a finished Job keeps its start_time series for the 1h
+        # until kopiur reaps it.
+        - alert: KopiurReplicationPinasRunningLong
+          annotations:
+            summary: >-
+              Replication Job {{ $labels.job_name }} (kopia-local mirror to
+              pinas) has been running for over 6h; normal runs take under 3h.
+            description: >-
+              Most likely the mover is stuck on a request Garage on pinas stopped
+              answering. On pinas, find the last S3 request in Garage's log
+              (`sudo journalctl -u garage --since -8h | grep generic_server |
+              tail -3`; the mover is the bucket's only client). If it is hours
+              old, restart Garage on pinas (`sudo systemctl restart
+              garage`) and the run carries on. Otherwise it ends only at kopiur's
+              48h Job deadline.
+          expr: |
+            max by (job_name) (
+              (time() - kube_job_status_start_time{namespace="kopiur-system", job_name=~"kopia-local-to-pinas-.*"})
+              and on (namespace, job_name)
+              (kube_job_status_active{namespace="kopiur-system", job_name=~"kopia-local-to-pinas-.*"} > 0)
+            ) > 6 * 3600
+          for: 5m
+          labels:
+            severity: warning
     - name: kopiur-maintenance.rules
       rules:
         # Maintenance is what reclaims space and compacts indexes; when it stops,
