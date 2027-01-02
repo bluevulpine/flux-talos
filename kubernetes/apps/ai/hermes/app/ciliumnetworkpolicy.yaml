@@ -35,7 +35,19 @@ spec:
               protocol: TCP
             - port: "8384"
               protocol: TCP
-    # The one new path.
+    # Gatus's probe of the Syncthing sidecar's /rest/noauth/health; the public
+    # route is behind Authentik. The GUI keeps its own login for everything
+    # else on 8384. 9119 is not admitted: Gatus probes the Webapp's public
+    # /api/health through the gateway.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "8384"
+              protocol: TCP
+    # Paperclip drives runs over the API.
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: ai

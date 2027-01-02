@@ -9,8 +9,9 @@ spec:
     Yardstick has no login of its own in this setup (Authentik guards the
     gateway route), shows the yard's GPS coordinates and can drive the robot.
     Its Service is a LoadBalancer (${SVC_YARDSTICK_ADDR}) only so Home
-    Assistant's plain-HTTP integration can reach it, so 8477 answers to HA and
-    to the internal gateway and to nothing else on the LAN or in the cluster.
+    Assistant's plain-HTTP integration can reach it, so 8477 answers to HA,
+    to the internal gateway and to the observability/gatus pod (health probe,
+    L4) and to nothing else on the LAN or in the cluster.
     Cilium's allow-localhost default exempts the local node, so kubelet probes
     are unaffected. INGRESS ONLY: an egress section, even an empty one, would
     default-deny egress and cut Yarbo's cloud MQTT, the licence check and mail.
@@ -23,6 +24,19 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: network
             gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "8477"
+              protocol: TCP
+    # Gatus's health probe of /api/status. The route sits behind Authentik, so
+    # a probe through the gateway only ever saw the login page. This admits
+    # the whole port to the gatus pod (L4, no login): an L7 rule could pin it
+    # to GET /api/status, but would route all 8477 traffic through Cilium's
+    # Envoy, a first for this repo.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "8477"
