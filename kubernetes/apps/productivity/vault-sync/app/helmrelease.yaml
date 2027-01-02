@@ -204,12 +204,15 @@ spec:
             # the Task 1 test otherwise), which is the state PVC; the image's
             # warm cache under /deno-dir is read only at runtime.
             securityContext: *securityContext
+            # The initial fill reassembles and decrypts large attachments
+            # (old Joplin-export audio) in memory: 512Mi was OOMKilled four
+            # times in a row on 2027-01-02. Idle use is about 60Mi.
             resources:
               requests:
                 cpu: 50m
-                memory: 128Mi
+                memory: 256Mi
               limits:
-                memory: 512Mi
+                memory: 2Gi
 
     defaultPodOptions:
       # Every pod runs as 568; fsGroup makes the fresh Longhorn volume roots
