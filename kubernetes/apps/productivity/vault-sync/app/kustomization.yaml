@@ -5,6 +5,8 @@ kind: Kustomization
 resources:
   - ./ocirepository.yaml
   - ./externalsecret.yaml
+  - ./externalsecret-bridge.yaml
+  - ./registry-externalsecret.yaml
   - ./pvc.yaml
   - ./helmrelease.yaml
 configMapGenerator:

@@ -147,9 +147,74 @@ spec:
                 # headroom rather than size this to a quiet day.
                 memory: 512Mi
 
+      # livesync-bridge, SHADOW mode for the one-week trial: syncs the vault
+      # between CouchDB (a shadow database) and its own copy of the files. It
+      # deliberately does NOT mount vault-sync-data, so it cannot alter the
+      # Syncthing replica or the git history built from it.
+      bridge:
+        type: deployment
+        replicas: 1
+        # The shadow and state volumes are RWO; a surge pod would hang on
+        # Multi-Attach, and two bridges on one database would fight.
+        strategy: Recreate
+        annotations:
+          # config.json is a subPath mount, which the kubelet never refreshes,
+          # so a changed Secret needs a pod restart.
+          reloader.stakater.com/auto: "true"
+        pod:
+          # The shadow PVCs attach to whichever node runs the bridge, but
+          # co-locating with Syncthing keeps the cutover (mounting
+          # vault-sync-data, RWO) a one-line change. Same pattern as committer.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: *app
+                      app.kubernetes.io/controller: syncthing
+                  topologyKey: kubernetes.io/hostname
+          # Private registry. Scoped to this controller so a missing Secret
+          # cannot block the Syncthing pod.
+          imagePullSecrets:
+            - name: livesync-bridge-registry-creds
+        initContainers:
+          # The vault lives in the volume's vault/ subdirectory, the layout
+          # cutover uses on vault-sync-data (subPath vault): the volume root
+          # holds ext4's root-owned 0700 lost+found, which uid 568 cannot read
+          # and the storage peer's scan/watch would hit. The kubelet would
+          # create a missing subPath directory as root, so this creates it as
+          # 568 first (the root is group-writable through fsGroup).
+          shadow-dir:
+            image: &bridgeImage
+              repository: gitea.derekjacobs.dev/bvn-homelab/livesync-bridge
+              # Pinned by digest: the tag is static and a manual Drone rebuild
+              # can overwrite it. Renovate/Flux image automation do not manage it.
+              tag: fafcac298248@sha256:b7c2ca6d0ca5215aebd98c437933c68b4982e4f4fc8e0000dbe0e73f3f930839
+            command:
+              - mkdir
+              - -p
+              - /shadow/vault
+            securityContext: *securityContext
+        containers:
+          app:
+            image: *bridgeImage
+            env:
+              TZ: ${TIMEZONE}
+            # Root is read-only. Deno needs location_data writable (EROFS in
+            # the Task 1 test otherwise), which is the state PVC; the image's
+            # warm cache under /deno-dir is read only at runtime.
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+
     defaultPodOptions:
-      # Both pods share vault-sync-data, so both run as 568 and fsGroup makes the
-      # fresh Longhorn volume roots writable for that user.
+      # Every pod runs as 568; fsGroup makes the fresh Longhorn volume roots
+      # (vault-sync-data and the bridge's shadow and state volumes) writable
+      # for that user, including the bridge, whose image user is deno (1993).
       securityContext:
         runAsNonRoot: true
         runAsUser: 568
@@ -256,6 +321,33 @@ spec:
           committer:
             app:
               - path: /secrets
+                readOnly: true
+      # Bridge storage peer root (baseDir /vault/) is the volume's vault/
+      # subdirectory, as at cutover; shadow-dir sees the root to create it.
+      bridge-shadow:
+        existingClaim: vault-sync-bridge-shadow
+        advancedMounts:
+          bridge:
+            shadow-dir:
+              - path: /shadow
+            app:
+              - path: /vault
+                subPath: vault
+      bridge-state:
+        existingClaim: vault-sync-bridge-state
+        advancedMounts:
+          bridge:
+            app:
+              - path: /deno-dir/location_data
+      bridge-config:
+        type: secret
+        name: livesync-bridge-config
+        defaultMode: 0400
+        advancedMounts:
+          bridge:
+            app:
+              - path: /app/dat/config.json
+                subPath: config.json
                 readOnly: true
       tmp:
         type: emptyDir
