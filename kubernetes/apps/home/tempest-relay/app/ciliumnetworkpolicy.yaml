@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tempest-relay
+spec:
+  description: >-
+    This pod has a leg on the IoT VLAN, so its cluster leg (eth0) can do only
+    its job: DNS, and UDP 50222 to the LAN. Cilium does not see net1, the
+    VLAN 50 macvlan. The LAN range is wide on purpose: pinning Home
+    Assistant's address would silently drop everything the next time it moves.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tempest-relay
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toCIDR:
+        - 192.168.0.0/16
+      toPorts:
+        - ports:
+            - port: "50222"
+              protocol: UDP

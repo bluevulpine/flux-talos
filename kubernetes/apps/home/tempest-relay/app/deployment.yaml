@@ -1,0 +1,84 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tempest-relay
+  labels:
+    app.kubernetes.io/name: tempest-relay
+spec:
+  replicas: 1
+  strategy:
+    # One static VLAN-50 address, and two relays would send every reading twice.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tempest-relay
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tempest-relay
+      annotations:
+        # The hub's broadcasts stay on VLAN 50, so the pod joins it via Multus macvlan. The
+        # address is only there because the NAD's IPAM needs one; the pod sends nothing on
+        # net1. Pinned MAC so a UniFi reservation can hold the address, like vinyl-bridge.
+        k8s.v1.cni.cncf.io/networks: |-
+          [{
+            "name": "vlan-50",
+            "namespace": "kube-system",
+            "ips": ["192.168.50.13/24"],
+            "mac": "de:ad:be:ef:50:13"
+          }]
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Only the brokkr (amd64) workers carry bond0.50 for the VLAN-50 macvlan.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - brokkr01
+                      - brokkr02
+                      - brokkr03
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        # No probes: a crash restarts the container, and a silent hub is not a reason to.
+        - name: relay
+          image: docker.io/library/python:3.15-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - "python3"
+            - "-u"
+            - "-I"
+            - "/app/relay.py"
+          env:
+            - {name: LISTEN_IFACE, value: "net1"}
+            # By name, never by IP: HA changing VLAN is what broke this in the first place.
+            - {name: TARGET_HOST, value: "homeassistant.funb.us"}
+            # Printed on the hub. Replacing the hub means changing this.
+            - {name: HUB_SN, value: "HB-00206605"}
+          resources:
+            requests: {cpu: 5m, memory: 24Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: script
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: tempest-relay-script

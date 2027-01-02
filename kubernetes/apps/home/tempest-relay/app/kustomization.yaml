@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ciliumnetworkpolicy.yaml
+  - deployment.yaml
+# The hash suffix is kept (default) so the Deployment rolls whenever the script changes.
+configMapGenerator:
+  - name: tempest-relay-script
+    files:
+      - relay.py
