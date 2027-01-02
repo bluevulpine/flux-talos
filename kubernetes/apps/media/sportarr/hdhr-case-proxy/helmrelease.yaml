@@ -145,6 +145,17 @@ spec:
                 # sub_filter cannot rewrite a gzipped body.
                 proxy_set_header Accept-Encoding "";
 
+                # Sportarr signs in whoever these headers name when they come
+                # from a trusted address, which this proxy's is. The tuner API
+                # needs no sign-in, so drop them. The list is ProxyUserHeaders in
+                # Sportarr's DynamicAuthenticationMiddleware.cs (4.1.16, 4.1.18).
+                proxy_set_header X-Forwarded-User "";
+                proxy_set_header X-Auth-Request-User "";
+                proxy_set_header Remote-User "";
+                proxy_set_header X-Authentik-Username "";
+                proxy_set_header X-Remote-User "";
+                proxy_set_header X-WebAuth-User "";
+
                 sub_filter_types application/json;
                 sub_filter_once off;
 
