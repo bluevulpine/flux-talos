@@ -177,13 +177,27 @@ spec:
           # cannot block the Syncthing pod.
           imagePullSecrets:
             - name: livesync-bridge-registry-creds
-        containers:
-          app:
-            image:
+        initContainers:
+          # The vault lives in the volume's vault/ subdirectory, the layout
+          # cutover uses on vault-sync-data (subPath vault): the volume root
+          # holds ext4's root-owned 0700 lost+found, which uid 568 cannot read
+          # and the storage peer's scan/watch would hit. The kubelet would
+          # create a missing subPath directory as root, so this creates it as
+          # 568 first (the root is group-writable through fsGroup).
+          shadow-dir:
+            image: &bridgeImage
               repository: gitea.derekjacobs.dev/bvn-homelab/livesync-bridge
               # Pinned by digest: the tag is static and a manual Drone rebuild
               # can overwrite it. Renovate/Flux image automation do not manage it.
               tag: fafcac298248@sha256:b7c2ca6d0ca5215aebd98c437933c68b4982e4f4fc8e0000dbe0e73f3f930839
+            command:
+              - mkdir
+              - -p
+              - /shadow/vault
+            securityContext: *securityContext
+        containers:
+          app:
+            image: *bridgeImage
             env:
               TZ: ${TIMEZONE}
             # Root is read-only. Deno needs location_data writable (EROFS in
@@ -308,13 +322,17 @@ spec:
             app:
               - path: /secrets
                 readOnly: true
-      # Bridge storage peer root (baseDir /vault/). Shadow volume only.
+      # Bridge storage peer root (baseDir /vault/) is the volume's vault/
+      # subdirectory, as at cutover; shadow-dir sees the root to create it.
       bridge-shadow:
         existingClaim: vault-sync-bridge-shadow
         advancedMounts:
           bridge:
+            shadow-dir:
+              - path: /shadow
             app:
               - path: /vault
+                subPath: vault
       bridge-state:
         existingClaim: vault-sync-bridge-state
         advancedMounts:
