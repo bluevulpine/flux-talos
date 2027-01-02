@@ -26,6 +26,7 @@ resources:
   - ./wican-bridge/ks.yaml
   - ./yardstick/ks.yaml
   - ./vinyl-bridge/ks.yaml
+  - ./tempest-relay/ks.yaml
   - ./meteo-devnonce-flush/ks.yaml
   - ./meshtastic-mqtt-converter/ks.yaml
   - ./meshmonitor/ks.yaml
