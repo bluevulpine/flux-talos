@@ -8,14 +8,14 @@ roleRef:
   kind: ClusterRole
   name: view
 subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: tailnet-readers
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: tailnet-readers
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name:  tailnet-admin
+  name: tailnet-admin
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -25,3 +25,9 @@ subjects:
     name: ${SECRET_TS_ADMIN:=temp}
   - kind: User
     name: vault.flyingfox-decibel.ts.net
+  # sindri (tag:server) is the always-on agent hub. The proxy impersonates a tagged node as its
+  # MagicDNS name, so this is the identity, not the tag: binding the tag:server group would
+  # grant every server. It already holds the Talos admin cert on the LAN; this gives it the
+  # same access by a path that works off-LAN and is revoked from the tailnet.
+  - kind: User
+    name: sindri.flyingfox-decibel.ts.net
