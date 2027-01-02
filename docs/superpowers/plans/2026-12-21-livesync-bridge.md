@@ -78,6 +78,7 @@ Known upstream limits this plan works around (vrtmrz/livesync-bridge, checked 20
 - Produces: Secret `livesync-bridge-config`, key `config.json`, from an ExternalSecret `target.template`. One `couchdb` peer: `name: couchdb`, `group: vault`, `url` per Global Constraints, `database` = `{{ .database }}`, username `livesync-bridge`, password `Bridge__Password`, passphrase `LiveSync__Passphrase`, `customChunkSize: 60`, `useRemoteTweaks: true`, `baseDir: ""`. One `storage` peer: `name: replica`, `group: vault`, `baseDir: "/vault/"`, `scanOfflineChanges: true`, `useChokidar: false`, ignore list per Global Constraints. The database name is a template value set to `obsidian-bluevulpine-shadow` in this task.
 
 - [ ] **Step 1:** Create the shadow DB by one-shot replication: POST to `_replicator` `{source: obsidian-bluevulpine, target: obsidian-bluevulpine-shadow, create_target: true, continuous: true}`, via a port-forward plus curl, admin creds read inside the pod. Verify: `doc_count` of the two DBs differs by less than 1 % within 10 min.
+  - **Then copy LiveSync's `_local` documents** (learned 2027-01-02): CouchDB replication never copies `_local/*`, and the bridge needs two of them. Without `_local/obsidian_livesync_sync_parameters` (the E2EE `pbkdf2salt`) the bridge writes a fresh salt and every decryption fails; without `_local/obsydian_livesync_milestone` (LiveSync's spelling; holds `created` and `tweak_values`) it logs "Remote database looks like empty" and never starts watching. PUT both from the live DB into the shadow (`del(._rev)`, plus the shadow's `_rev` if one exists) and compare hashes. If the bridge already ran without them, move aside its state under `/deno-dir/location_data` before restarting.
 - [ ] **Step 2:** Write the ExternalSecret; `kubectl kustomize` renders; `flux-local test` passes (or the repo's usual render check).
 - [ ] **Step 3:** Commit (scope `vault-sync`).
 
@@ -89,7 +90,7 @@ Known upstream limits this plan works around (vrtmrz/livesync-bridge, checked 20
 
 **Interfaces:**
 - Consumes: the image (Task 1) and Secret `livesync-bridge-config` (Task 2).
-- Produces: controller `bridge` (deployment, `strategy: Recreate`, 1 replica), with podAffinity to `app.kubernetes.io/controller: syncthing` copied from the committer. Mounts: the Secret at `/app/dat/config.json` (subPath), `vault-sync-bridge-state` at `/deno-dir/location_data`, `/tmp` emptyDir, and in **shadow** mode `vault-sync-bridge-shadow` at `/vault`. The container runs as 568:568, `readOnlyRootFilesystem: true`; requests 50m/128Mi, limit 512Mi.
+- Produces: controller `bridge` (deployment, `strategy: Recreate`, 1 replica), with podAffinity to `app.kubernetes.io/controller: syncthing` copied from the committer. Mounts: the Secret at `/app/dat/config.json` (subPath), `vault-sync-bridge-state` at `/deno-dir/location_data`, `/tmp` emptyDir, and in **shadow** mode the `vault/` subdirectory of `vault-sync-bridge-shadow` at `/vault` (subPath `vault`, created as 568 by init container `shadow-dir`, because the volume root holds a root-owned `lost+found`; #2803). The container runs as 568:568, `readOnlyRootFilesystem: true`; requests 50m/256Mi, limit 2Gi (512Mi was OOMKilled during the initial fill).
 
 - [ ] **Step 1:** Add the controller and PVCs; reconcile; the pod is Running and its log shows both peers started with no configuration-mismatch error from `useRemoteTweaks`.
 - [ ] **Step 2:** Initial fill: within 30 min the shadow volume holds the vault. Verify: `diff -rq` between the shadow `/vault` and the Syncthing replica `vault/`, both ignore-listed, shows only paths changed since the last desktop LiveSync sync. List any others in the trial notes.
@@ -126,7 +127,7 @@ Known upstream limits this plan works around (vrtmrz/livesync-bridge, checked 20
 ### Task 5: Cutover to the live vault (after Derek reviews the trial)
 
 **Files:**
-- Modify: the ExternalSecret database value → `obsidian-bluevulpine`; the `bridge` mount `/vault` → `vault-sync-data` subPath `vault`.
+- Modify: the ExternalSecret database value → `obsidian-bluevulpine`; the `bridge` mount `/vault` → `vault-sync-data` subPath `vault`; remove the `shadow-dir` init container and the `bridge-shadow` persistence entry (otherwise deleting the shadow PVC in Step 5 leaves the bridge Pending on its next restart; Syncthing already created `vault/` on `vault-sync-data`).
 - Modify (vault, through Syncthing, not git): `~/Obsidian/.obsidian/community-plugins.json`.
 - Modify: `kubernetes/apps/productivity/obsidian/app/helmrelease.yaml` (replicas 0, or the ks `suspend: true`).
 
