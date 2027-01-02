@@ -18,13 +18,13 @@ spec:
         containers:
           app:
             image:
-              repository: lscr.io/linuxserver/grocy
-              # renovate: datasource=docker depName=lscr.io/linuxserver/grocy
-              tag: v4.7.1-ls354
+              # Replaced lscr.io/linuxserver/grocy, which was discontinued on
+              # 2026-12-19. The digest matters: upstream rebuilds the same version
+              # tag for base-image fixes.
+              repository: ghcr.io/bbx0/grocy
+              tag: 4.8.1@sha256:36fe0933eded647c7d43f6d604ef6696bdb981f7c3a7e3fa15e91282097c5c51
             env:
               TZ: "${TIMEZONE}"
-              PUID: "568"
-              PGID: "568"
               # grocy 4.7.0 moved the auth middlewares into Grocy\Middleware\Auth\ and
               # deleted the old classes. config.php on the PVC (written by 4.5) still
               # names Grocy\Middleware\DefaultAuthMiddleware, which would 500 every
@@ -40,7 +40,7 @@ spec:
                 spec:
                   httpGet:
                     path: /
-                    port: &port 80
+                    port: &port 8080
                   initialDelaySeconds: 30
                   periodSeconds: 10
                   timeoutSeconds: 5
@@ -63,14 +63,26 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 1Gi
-    # Note: linuxserver images run as root internally and use PUID/PGID
-    # for file ownership, so we don't set pod security context
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+    defaultPodOptions:
+      # 568 already owns everything on the PVC (the linuxserver image's PUID).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
     service:
       app:
         controller: grocy
         ports:
           http:
-            port: *port
+            # Stays 80 for the Homepage widget, Gatus and the route.
+            port: &servicePort 80
+            targetPort: *port
     route:
       app:
         annotations:
@@ -100,10 +112,15 @@ spec:
         rules:
           - backendRefs:
               - name: grocy
-                port: *port
+                port: *servicePort
     persistence:
       config:
         existingClaim: *app
         globalMounts:
-          - path: /config
+          # The linuxserver image kept Grocy's data in /config/data on this PVC;
+          # its other directories (nginx, php, log, keys) are left unused.
+          - path: /data
+            subPath: data
+      tmp:
+        type: emptyDir
 
